@@ -10,6 +10,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import net.vash.ft8cbdroid.core.StationIdentity
 import net.vash.ft8cbdroid.core.chat.*
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 import net.vash.ft8cbdroid.irc.AzzurraClient
 import net.vash.ft8cbdroid.settings.StationSettingsUiState
 
@@ -17,21 +19,26 @@ enum class ChatPhase { OFFLINE, CONNECTING, ONLINE, RETRY_WAIT }
 data class ChatState(
     val call: String? = null,
     val phase: ChatPhase = ChatPhase.OFFLINE,
-    val messages: List<ChatEvent.Message> = emptyList(),
+    val messages: List<ChatLine> = emptyList(),
     val draft: String = "",
     val notice: String? = null,
     val retry: Int = 0,
+    val preferences: ChatPreferences? = null,
+    val muted: Set<String> = emptySet(),
+    val saving: Boolean = false,
+    val storageError: String? = null,
 ) {
     val nickname get() = call?.let(OperatorChat::nickname)
-    val canSend get() = phase == ChatPhase.ONLINE && OperatorChat.validText(draft)
+    val canSend get() = preferences?.accepted == true && phase == ChatPhase.ONLINE && OperatorChat.validText(draft)
 }
 
-class ChatViewModel(private val station: StateFlow<StationSettingsUiState>, private val client: ChatClient) : ViewModel() {
+class ChatViewModel(private val station: StateFlow<StationSettingsUiState>, private val client: ChatClient,
+    private val store: ChatPreferencesStore) : ViewModel() {
     companion object {
         // One budget per explicit Connect, even if an unstable server briefly lets us join.
         val retrySeconds = listOf(2, 5, 10)
-        fun factory(station: StateFlow<StationSettingsUiState>) = viewModelFactory {
-            initializer { ChatViewModel(station, AzzurraClient) }
+        fun factory(station: StateFlow<StationSettingsUiState>, store: ChatPreferencesStore) = viewModelFactory {
+            initializer { ChatViewModel(station, AzzurraClient, store) }
         }
     }
 
@@ -43,7 +50,38 @@ class ChatViewModel(private val station: StateFlow<StationSettingsUiState>, priv
     private var generation = 0L
 
     init {
+        reloadPreferences()
         viewModelScope.launch { station.map { it.saved }.distinctUntilChanged().collect { syncStation() } }
+    }
+
+    fun reloadPreferences() = preferences(null)
+    fun acceptRules() = preferences { it.copy(acceptedVersion = ChatPreferences.RULES_VERSION) }
+
+    fun block(nick: String, enabled: Boolean) {
+        val key = nickKey(nick)
+        preferences { it.copy(blocked = if (enabled) it.blocked + key else it.blocked - key) }
+    }
+
+    fun mute(nick: String, enabled: Boolean) {
+        val key = nickKey(nick)
+        val current = state.value
+        state.value = current.copy(muted = if (enabled) current.muted + key else current.muted - key,
+            messages = if (enabled) current.messages.filterNot { nickKey(it.nick) == key } else current.messages)
+    }
+
+    private fun preferences(change: ((ChatPreferences) -> ChatPreferences)?) {
+        if (state.value.saving) return
+        state.value = state.value.copy(saving = true, storageError = null)
+        viewModelScope.launch {
+            try {
+                val prefs = if (change == null) store.read() else store.update(change)
+                val current = state.value
+                state.value = current.copy(preferences = prefs, saving = false,
+                    messages = current.messages.filterNot { nickKey(it.nick) in prefs.blocked })
+            } catch (_: IOException) {
+                state.value = state.value.copy(saving = false, storageError = "Could not read or save chat preferences. Please retry.")
+            }
+        }
     }
 
     private fun syncStation(): Boolean {
@@ -53,12 +91,12 @@ class ChatViewModel(private val station: StateFlow<StationSettingsUiState>, priv
         identity = saved
         disconnect()
         val call = saved?.takeIf { it.isValid && it == it.normalized() }?.callsign
-        state.value = ChatState(call = call, notice = if (changed) "Station changed. Connect again to start a new session." else null)
+        state.value = state.value.copy(call = call, notice = if (changed) "Station changed. Connect again to start a new session." else null)
         return false
     }
 
     fun connect() {
-        if (!syncStation() || state.value.phase != ChatPhase.OFFLINE) return
+        if (!syncStation() || state.value.preferences?.accepted != true || state.value.phase != ChatPhase.OFFLINE) return
         open()
     }
 
@@ -67,8 +105,15 @@ class ChatViewModel(private val station: StateFlow<StationSettingsUiState>, priv
         val call = state.value.call ?: return
         val ticket = ++generation
         state.value = state.value.copy(phase = ChatPhase.CONNECTING, notice = null)
+        // Bound pending UI work as well as visible history. Control events always get through.
+        val pending = AtomicInteger()
         val session = client.session(call) { event ->
+            if (event is ChatEvent.Message && pending.incrementAndGet() > OperatorChat.HISTORY) {
+                pending.decrementAndGet()
+                return@session
+            }
             viewModelScope.launch {
+                if (event is ChatEvent.Message) pending.decrementAndGet()
                 if (ticket != generation || !syncStation()) return@launch
                 when (event) {
                     ChatEvent.Joined -> state.value = state.value.copy(phase = ChatPhase.ONLINE)
@@ -108,7 +153,8 @@ class ChatViewModel(private val station: StateFlow<StationSettingsUiState>, priv
         pendingRetry = null
         connection?.close()
         connection = null
-        state.value = ChatState(call = state.value.call)
+        state.value = state.value.copy(phase = ChatPhase.OFFLINE, messages = emptyList(), draft = "",
+            notice = null, retry = 0, muted = emptySet())
     }
 
     fun edit(text: String) {
@@ -128,7 +174,11 @@ class ChatViewModel(private val station: StateFlow<StationSettingsUiState>, priv
     }
 
     private fun append(message: ChatEvent.Message) {
-        state.value = state.value.copy(messages = (state.value.messages + message).takeLast(OperatorChat.HISTORY))
+        val current = state.value
+        val key = nickKey(message.nick)
+        if (message.nick != current.nickname && (key in current.muted || key in current.preferences?.blocked.orEmpty())) return
+        val line = ChatLine(message.nick, message.text)
+        state.value = current.copy(messages = (current.messages + line).takeLast(OperatorChat.HISTORY))
     }
 
     override fun onCleared() = disconnect()

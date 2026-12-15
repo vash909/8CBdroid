@@ -11,6 +11,7 @@ CAT/PTT, qualified USB audio, and desktop LAN TX remain unavailable.
 | Guide | Purpose |
 | --- | --- |
 | [Operating profiles](OPERATING_PROFILES.md) | Save radio/audio/LAN setups, restore disconnected configuration and handle validation/migration errors. |
+| [Chat moderation](CHAT_MODERATION.md) | Rules, local blocks, reporting by email and moderator workflow. |
 | [Interface and navigation](INTERFACE.md) | Operate, settings, source selection, manual acoustic TX controls and single-channel IRC chat. |
 | [CB countries and receive filters](CB_OPERATING_CONTEXT.md) | Pinned offline divisions, sender context, All/CQ/To-me display filters and unknown identities. |
 | [Local QSO log](LOGBOOK.md) | Durable completion reviews, saved/manual/imported contacts, edit/search, recovery and Worked filtering. |

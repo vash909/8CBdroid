@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.*
 import net.vash.ft8cbdroid.core.StationIdentity
 import net.vash.ft8cbdroid.core.chat.*
+import java.io.IOException
 import net.vash.ft8cbdroid.settings.StationSettingsUiState
 import org.junit.Assert.*
 import org.junit.Before
@@ -18,6 +19,16 @@ class ChatViewModelTest {
     private val sessions = mutableListOf<Session>()
     private val dispatcher = StandardTestDispatcher()
     private val client = ChatClient { call, deliver -> Session(call, deliver).also(sessions::add) }
+    private val store = object : ChatPreferencesStore {
+        var value = ChatPreferences(ChatPreferences.RULES_VERSION)
+        var fail = false
+        override suspend fun read() = value
+        override suspend fun update(change: (ChatPreferences) -> ChatPreferences): ChatPreferences {
+            if (fail) throw IOException()
+            value = change(value)
+            return value
+        }
+    }
     private lateinit var model: ChatViewModel
     private val state get() = model.uiState.value
     private fun saved(call: String) = StationSettingsUiState(saved = StationIdentity(call, "JN44"), isLoading = false)
@@ -32,7 +43,7 @@ class ChatViewModelTest {
 
     @Before fun setup() {
         Dispatchers.setMain(dispatcher)
-        model = ChatViewModel(station, client)
+        model = ChatViewModel(station, client, store)
     }
     @After fun reset() { model.disconnect(); Dispatchers.resetMain() }
 
@@ -98,7 +109,7 @@ class ChatViewModelTest {
         assertTrue(session.sent.isEmpty())
         model.disconnect()
         assertTrue(session.closed)
-        assertEquals(ChatState(call = "1AT106"), state)
+        assertEquals(ChatState(call = "1AT106", preferences = store.value), state)
     }
 
     @Test fun boundedRetriesPreserveContextAndNeverReplayMessages() = runTest(dispatcher) {
@@ -170,5 +181,64 @@ class ChatViewModelTest {
         assertEquals("Kicked", state.notice)
         assertEquals(4, sessions.size)
         assertTrue(sessions.all { it.closed })
+    }
+
+    @Test fun requiresCurrentRulesAndSuccessfulWriteBeforeConnecting() = runTest(dispatcher) {
+        store.value = ChatPreferences(-1)
+        model.reloadPreferences()
+        station.value = saved("1AT106")
+        runCurrent()
+        model.connect()
+        assertTrue(sessions.isEmpty())
+        store.fail = true
+        model.acceptRules()
+        runCurrent()
+        assertNotNull(state.storageError)
+        model.connect()
+        assertTrue(sessions.isEmpty())
+        store.fail = false
+        model.acceptRules()
+        runCurrent()
+        assertTrue(store.value.accepted)
+        assertTrue(sessions.isEmpty())
+        model.connect()
+        assertEquals(1, sessions.size)
+    }
+
+    @Test fun hidingUsesExactIrcNickAndOnlyBlocksSurviveDisconnect() = runTest(dispatcher) {
+        station.value = saved("1AT106")
+        runCurrent()
+        fun join() {
+            model.connect()
+            sessions.last().deliver(ChatEvent.Joined)
+            runCurrent()
+        }
+        fun messages() {
+            for (nick in listOf("cb_1at_xy", "Other", "Other2"))
+                sessions.last().deliver(ChatEvent.Message(nick, "test"))
+            runCurrent()
+        }
+        join()
+        messages()
+        model.mute("OTHER", true)
+        model.block("CB_1AT_XY", true)
+        runCurrent()
+        assertEquals("Other2", state.messages.single().nick)
+        messages()
+        assertEquals(listOf("Other2", "Other2"), state.messages.map { it.nick })
+        model.disconnect()
+        join()
+        messages()
+        assertEquals(listOf("Other", "Other2"), state.messages.map { it.nick })
+        store.fail = true
+        model.block("cb_1at_xy", false)
+        runCurrent()
+        assertNotNull(state.storageError)
+        assertEquals(setOf("cb_1at_xy"), store.value.blocked)
+        store.fail = false
+        model.block("cb_1at_xy", false)
+        runCurrent()
+        messages()
+        assertEquals(1, state.messages.count { it.nick == "cb_1at_xy" })
     }
 }

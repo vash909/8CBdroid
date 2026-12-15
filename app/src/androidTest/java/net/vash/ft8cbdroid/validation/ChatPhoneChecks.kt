@@ -31,6 +31,19 @@ import org.json.JSONObject
 
 /** Synthetic station state never changes the device's saved station. Only chat-live uses the public service. */
 class ChatPhoneChecks(private val test: Instrumentation, private val run: String, private val scenario: String, private val fixture: String?) {
+    private val reports = mutableListOf<ChatReport>()
+    private fun captureEmail(report: ChatReport): Boolean {
+        val intent = reportIntent(report)
+        val uri = requireNotNull(intent.data)
+        check(intent.action == Intent.ACTION_SENDTO && uri.scheme == "mailto")
+        val encoded = requireNotNull(uri.encodedSchemeSpecificPart)
+        check(encoded.substringBefore('?') == "info@xzgroup.net")
+        check(encoded.substringAfter('?').split('&').size == 2)
+        check(android.net.Uri.decode(encoded.substringAfter("&body=")) == report.body)
+        reports.add(report)
+        return true
+    }
+
     private val context get() = test.targetContext
     private fun main(block: () -> Unit) = test.runOnMainSync { block() }
     private fun click(label: String) = PhoneNavigation.click(test, label)
@@ -77,6 +90,33 @@ class ChatPhoneChecks(private val test: Instrumentation, private val run: String
         check(recovered.retry == 1 && recovered.messages.map { it.text } ==
             listOf("First session", "Send once", "After reconnect"))
         report.put("rejoined_without_replay_or_private_messages", true)
+        main { chat.edit("Start peer") }
+        click("Send")
+        shown("Sample &cc=ignored")
+        click("Actions for CB_26AT101")
+        click("Report user")
+        click("Spam or scam")
+        click("Open email")
+        check(reports.single().let { !it.includeText && "Sample" !in it.body })
+        click("Actions for CB_26AT101")
+        click("Report message")
+        click("Harassment or hate")
+        click("Cancel")
+        check(reports.size == 1)
+        click("Actions for CB_26AT101")
+        click("Report message")
+        click("Harassment or hate")
+        click("Open email")
+        check(reports.size == 2 && reports.last().body.endsWith("Sample &cc=ignored"))
+        click("Actions for CB_26AT101")
+        click("Block on this device")
+        await("blocked") { "cb_26at101" in chat.uiState.value.preferences?.blocked.orEmpty() }
+        main { chat.edit("Start flood") }
+        click("Send")
+        await("flood completed") { chat.uiState.value.messages.any { it.text == "After flood" } }
+        check(chat.uiState.value.messages.size <= OperatorChat.HISTORY)
+        check(chat.uiState.value.messages.none { it.nick.equals("cb_26at101", true) })
+        report.put("user_message_reports_cancel_and_block_during_flood", true)
         main { chat.edit("End fixture") }
         click("Send")
         shown("Removed from #xzgroup.")
@@ -160,14 +200,19 @@ class ChatPhoneChecks(private val test: Instrumentation, private val run: String
                 "chat-recovery" -> loopbackClient()
                 else -> scripted
             }
+            val store = object : ChatPreferencesStore {
+                var value = ChatPreferences()
+                override suspend fun read() = value
+                override suspend fun update(change: (ChatPreferences) -> ChatPreferences) = change(value).also { value = it }
+            }
             lateinit var chat: ChatViewModel
             main {
-                val factory = viewModelFactory { initializer { ChatViewModel(station, client) } }
+                val factory = viewModelFactory { initializer { ChatViewModel(station, client, store) } }
                 chat = ViewModelProvider(current, factory)["chat-fixture", ChatViewModel::class.java]
                 model = chat
                 current.setContent {
                     EightCbApp(station.collectAsState().value, chatContent = { openStation ->
-                        ChatPanel(chat.uiState.collectAsState().value, chat, openStation)
+                        ChatPanel(chat.uiState.collectAsState().value, chat, openStation, ::captureEmail)
                     })
                 }
             }
@@ -180,6 +225,15 @@ class ChatPhoneChecks(private val test: Instrumentation, private val run: String
             station.value = StationSettingsUiState(saved = identity, isLoading = false)
             shown("989XZ981  ·  IRC CB_989XZ981")
             shown("irc.azzurra.chat · TLS 6697")
+            check(chat.uiState.value.preferences?.accepted == false)
+            click("Review chat rules")
+            click("Close")
+            check(chat.uiState.value.preferences?.accepted == false)
+            click("Review chat rules")
+            click("Accept rules")
+            shown("Chat rules")
+            check(store.value.accepted)
+            report.put("explicit_rules_acceptance", true)
             click("Connect")
             if (scenario == "chat-ui") {
                 shown("Nickname in use.")
@@ -206,6 +260,16 @@ class ChatPhoneChecks(private val test: Instrumentation, private val run: String
                 shown("Test reply")
                 check(attempt == 2)
                 report.put("same_session_receives_while_on_operate", true)
+                click("Actions for CB_1XZ988")
+                click("Mute for this session")
+                main { requireNotNull(receive)(ChatEvent.Message("cb_1xz988", "Hidden")) }
+                check(chat.uiState.value.messages.none { it.nick.equals("cb_1xz988", true) })
+                click("Muted & blocked")
+                click("Unmute cb_1xz988")
+                click("Close")
+                main { requireNotNull(receive)(ChatEvent.Message("cb_1xz988", "Visible again")) }
+                shown("Visible again")
+                report.put("mute_and_unmute", true)
                 station.value = station.value.copy(draft = StationIdentity("26AT101", "JN44"))
                 shown("Test reply")
                 station.value = station.value.copy(saved = station.value.draft)
@@ -216,7 +280,12 @@ class ChatPhoneChecks(private val test: Instrumentation, private val run: String
                 shown("Connected")
                 report.put("scripted_conflict_retry_send_receive_station_change", true)
             }
-            if (!controlled) click("Disconnect")
+            if (controlled) {
+                click("Muted & blocked")
+                click("Unblock cb_26at101")
+                click("Close")
+                check(store.value.blocked.isEmpty())
+            } else click("Disconnect")
             shown("Disconnected")
             check(current.receiveRuntime.station.uiState.value.saved == original && chat.uiState.value.messages.isEmpty())
             report.put("disconnect_and_original_station", true).put("result", "PASS")

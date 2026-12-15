@@ -11,6 +11,7 @@ import socket
 import ssl
 import subprocess
 import tempfile
+import time
 import uuid
 
 PACKAGE = "net.vash.ft8cbdroid"
@@ -40,17 +41,68 @@ def certificates(folder):
     for issuer in ("fixture", "unknown"):
         openssl("req", "-new", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
                 "-subj", "/CN=" + issuer, "-addext", "basicConstraints=critical,CA:TRUE",
+                "-addext", "keyUsage=critical,keyCertSign,cRLSign",
                 "-keyout", issuer + ".key", "-out", issuer + ".crt")
     ca = ssl.PEM_cert_to_DER_cert((folder / "fixture.crt").read_text())
     return (base64.urlsafe_b64encode(ca).decode(), issue("valid", "irc.azzurra.chat", "fixture"),
             issue("wrong", "wrong.invalid", "fixture"), issue("other", "irc.azzurra.chat", "unknown"))
 
 
-def serve(listener, valid, wrong, other):
+def moderation_peer(port, trust):
+    """The second client uses the same temporary CA and never resolves a public hostname."""
+    with socket.create_connection(("127.0.0.1", port), timeout=45) as raw:
+        with trust.wrap_socket(raw, server_hostname="irc.azzurra.chat") as tls, tls.makefile("rb") as stream:
+            tls.sendall(f"NICK {NICK}\r\n".encode())
+            if not stream.readline().startswith(b":fixture 433 "):
+                raise AssertionError("Expected nickname collision")
+            tls.sendall(b"NICK CB_26AT101\r\nUSER peer 0 * :Local peer\r\n")
+            if not stream.readline().startswith(b":fixture 001 "):
+                raise AssertionError("Missing peer welcome")
+            tls.sendall(b"JOIN #xzgroup\r\n")
+            if not stream.readline().startswith(b":CB_26AT101!test@local JOIN "):
+                raise AssertionError("Peer did not join")
+            tls.sendall(b"PRIVMSG #xzgroup :Sample &cc=ignored\r\n")
+            if not stream.readline().endswith(b" :Start flood\r\n"):
+                raise AssertionError("No flood request")
+            tls.sendall(b"PRIVMSG #xzgroup :Hidden\r\n" * 250)
+
+
+def moderation_exchange(listener, valid, trust, send, expect):
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        peer = pool.submit(moderation_peer, listener.getsockname()[1], trust)
+        raw, _ = listener.accept()
+        raw.settimeout(45)
+        with raw, valid.wrap_socket(raw, server_side=True) as tls, tls.makefile("rb") as stream:
+            def read(expected):
+                if stream.readline(513) != (expected + "\r\n").encode():
+                    raise AssertionError("Unexpected peer frame")
+
+            read("NICK " + NICK)
+            tls.sendall(f":fixture 433 * {NICK} :Nickname in use\r\n".encode())
+            read("NICK CB_26AT101")
+            read("USER peer 0 * :Local peer")
+            tls.sendall(b":fixture 001 CB_26AT101 :Welcome\r\n")
+            read("JOIN #xzgroup")
+            tls.sendall(b":CB_26AT101!test@local JOIN :#xzgroup\r\n")
+            read("PRIVMSG #xzgroup :Sample &cc=ignored")
+            send(":CB_26AT101!test@local PRIVMSG #xzgroup :Sample &cc=ignored")
+            expect("PRIVMSG #xzgroup :Start flood")
+            tls.sendall(f":{NICK}!test@local PRIVMSG #xzgroup :Start flood\r\n".encode())
+            for _ in range(250):
+                read("PRIVMSG #xzgroup :Hidden")
+                send(":cb_26at101!test@local PRIVMSG #xzgroup :Hidden")
+        peer.result(timeout=5)
+    send("PING :after-flood")
+    expect("PONG :after-flood")
+    time.sleep(0.5)
+    send(":fixture!test@local PRIVMSG #xzgroup :After flood")
+
+
+def serve(listener, trust, valid, wrong, other):
     for step, context in enumerate((valid, valid, wrong, other, valid)):
         raw, _ = listener.accept()
         with raw:
-            raw.settimeout(20)
+            raw.settimeout(45)
             try:
                 tls = context.wrap_socket(raw, server_side=True)
             except (ssl.SSLError, ConnectionResetError):
@@ -86,6 +138,8 @@ def serve(listener, valid, wrong, other):
                 if step == 0:
                     expect(f"PRIVMSG {CHANNEL} :Send once")
                 else:
+                    expect(f"PRIVMSG {CHANNEL} :Start peer")
+                    moderation_exchange(listener, valid, trust, send, expect)
                     expect(f"PRIVMSG {CHANNEL} :End fixture")
                     send(f":moderator!u@host KICK {CHANNEL} {NICK} :Test removal")
                     if stream.read(1):
@@ -109,7 +163,8 @@ def main():
         port = int(adb("reverse", "tcp:0", f"tcp:{listener.getsockname()[1]}"))
         try:
             with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-                server = pool.submit(serve, listener, *contexts)
+                trust = ssl.create_default_context(cafile=str(Path(folder) / "fixture.crt"))
+                server = pool.submit(serve, listener, trust, *contexts)
                 adb("shell", "am", "force-stop", "--user", "0", PACKAGE)
                 adb("shell", "am", "instrument", "-w", "-e", "scenario", "chat-recovery",
                     "-e", "preview_run", run, "-e", "chat_fixture", f"{port}:{ca}",

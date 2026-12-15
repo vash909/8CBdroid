@@ -639,7 +639,8 @@ Run `./gradlew --no-daemon :protocol:irc:test :app:testDebugUnitTest`.
 The IRC loopback test exercises the real socket reader and writer on a local
 connection. It never uses the public service. The Android instrumentation
 scenario `chat-ui` checks the offline tab, missing station, nickname collision,
-manual retry, send and receive, incoming messages while on Operate, saved identity change and session clearing with
+rules acceptance, manual retry, send and receive, muting, incoming messages
+while on Operate, saved identity change and session clearing with
 an isolated station and a scripted chat backend.
 
 For a controlled TLS check install the matching debug and instrumentation
@@ -648,13 +649,18 @@ run `python3 scripts/check_chat_phone.py`. Select the device via `ANDROID_SERIAL
 if needed. This stops the debug app, uses a temporary ADB reverse mapping
 and runs `chat-recovery` against a loopback server. The test trusts an ephemeral
 CA in its own TLS context. Private keys remain in a temporary directory on the
-computer. The test covers registration, PING/PONG, one send, a dropped socket,
+computer. The test covers registration, PING/PONG, a dropped socket,
 rejoin while viewing Operate, ignored traffic, no resend, kick, rejection of a
 wrong hostname and unknown issuer, and explicit retry cancellation. It checks
 that the LAN listener remains active and the log snapshot stays unchanged.
+A second local TLS client exercises a nickname collision, a message report
+and a 250-message burst after blocking. The phone checks the recipient and
+encoded mail draft, both report scopes and cancellation using an intercepted
+email action. No email leaves the test device. JVM tests reopen the private
+preference store and check failed writes.
 
 The separate `chat-live` scenario connects to Azzurra and joins `#xzgroup` under
 a synthetic test nickname, making the test connection visible to the network
 and channel. Run only with permission. It sends no channel messages and
 disconnects after checking the join. These scenarios leave saved Station data intact.
-Moderation and delivery to another public client require separate checks.
+Live moderation, report delivery and public chat delivery require separate checks.
