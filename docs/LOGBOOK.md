@@ -2,7 +2,8 @@
 
 **Logbook**, available on Operate and in Settings, stores contacts locally on the
 phone. No account or cloud service is required. Review pending exchanges, add a
-manual contact, search callsigns/notes and edit saved entries. ADIF import/export/share and full log backups are available; see [log exchange](ADIF.md). Desktop LAN log import remains unavailable.
+manual contact, search callsigns/notes and edit saved entries. ADIF import/export/share and full log backups are available; see [log exchange](ADIF.md). For live desktop events, see
+[reviewing LAN contacts](WSJT_CB_INTEGRATION.md#review-desktop-contacts).
 
 ## Completed local exchanges
 
@@ -56,9 +57,9 @@ peer selection, QSO admission or AutoSeq input.
 
 ## Storage and recovery
 
-The app-private SQLite database `qso-log.db` uses schema version 2. The upgrade
-from version 1 preserves the existing layout and rows while protecting imported
-origin/time-basis values from older apps. Station/profile/time stores remain
+The app-private SQLite database `qso-log.db` uses schema version 3. The upgrade
+from versions 1 and 2 preserves the existing layout and rows while protecting imported
+ADIF and WSJT-CB LAN origins from older apps. Station/profile/time stores remain
 separate. Transactions protect candidate/record changes and edits use explicit
 versions. There is no destructive migration or corruption fallback:
 unsupported future schemas and damaged data cause a visible error, retaining the

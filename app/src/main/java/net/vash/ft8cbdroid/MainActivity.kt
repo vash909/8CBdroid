@@ -202,6 +202,8 @@ class MainActivity : ComponentActivity() {
                 onStopTx = { manualViewModel.stop("TX stopped by operator. Restart explicitly.") },
                 logbook = logbook,
                 logbookContent = {
+                    if (logbook.draft == null) DesktopLogPanel(lan.connection, lanViewModel, logbook, logbookViewModel,
+                        !transfer.busy && !transfer.choosing && transfer.preview == null)
                     if (logbook.draft == null) LogTransferPanel(transfer, receiveRuntime.logTransfer, logbook)
                     LogbookPanel(logbook, logbookViewModel, station.saved, profiles.applied?.referenceFrequencyHz ?: 27_265_000L)
                 },
@@ -424,7 +426,7 @@ fun EightCbApp(
             modifier = Modifier.imePadding(),
             topBar = {
                 if (receiveSession.active || receiveSession.error != null || manual.hasTxOperation) Surface {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Text(receiveSession.error ?: operatingSummary(manual, receiveSession),
                             modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                         if (manual.hasTxOperation)

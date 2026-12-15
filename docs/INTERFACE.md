@@ -66,7 +66,7 @@ keyboard, the operating page scrolls so its controls remain reachable.
 | Page | Contents |
 | --- | --- |
 | Operating profiles | Named radio/audio/LAN setups, save/apply, validation, discard/delete and disconnected startup. See [profiles](OPERATING_PROFILES.md). |
-| Logbook | Persistent pending reviews, saved/manual/imported contacts, edit/search, ADIF exchange and full-log backup/restore. |
+| Logbook | Persistent pending reviews, saved/manual/imported contacts, edit/search, selected desktop previews, ADIF exchange and full-log backup/restore. |
 | Station | Persistent callsign and Maidenhead locator. |
 | Audio & source | Local audio versus LAN, actual Android input devices and Fast/Standard profile. USB inputs appear when detected; manual output selects the phone speaker on Operate. |
 | Time synchronization | Regional/custom NTP server, NTP-first/GPS-first automatic startup and ten-minute retries, manual measurements/application and holdover status. |

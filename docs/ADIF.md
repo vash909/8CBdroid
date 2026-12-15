@@ -85,7 +85,10 @@ files for document I/O; download streaming-provider files locally first. Android
 Files contain station/peer calls, times, frequencies and notes. Choose sharing and
 backup destinations accordingly. Keep backups outside app-private storage before
 uninstalling/clearing app data. They contain the log only, not station settings,
-calibration, profiles or time preferences. Desktop LAN log import remains unavailable.
+calibration, profiles or time preferences. Full backups retain the WSJT-CB LAN source and replay identity.
+ADIF carries contact details at second precision. Importing it creates a file
+import identity, so review potential duplicates. For live desktop events, see
+[reviewing LAN contacts](WSJT_CB_INTEGRATION.md#review-desktop-contacts).
 
 ## Reproduce the compatibility check
 

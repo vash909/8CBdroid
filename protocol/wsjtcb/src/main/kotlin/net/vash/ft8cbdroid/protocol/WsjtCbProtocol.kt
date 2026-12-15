@@ -267,4 +267,5 @@ interface WsjtCbBridge : java.io.Closeable {
     suspend fun stop()
     suspend fun requestReplay(): net.vash.ft8cbdroid.core.BackendResult
     fun clearDecodes()
+    fun selectLogSource(peer: DesktopPeer, enabled: Boolean)
 }

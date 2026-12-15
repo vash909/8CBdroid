@@ -101,6 +101,9 @@ class WaveformPhoneChecks : Instrumentation() {
     }
     override fun onCreate(arguments: Bundle?) { super.onCreate(arguments); radioInput = arguments?.getString("radio_input") == "true"; scenario = arguments?.getString("scenario"); previewRun = arguments?.getString("preview_run") ?: ""; ntpHost = arguments?.getString("ntp_host") ?: "time.cloudflare.com"; ntpPort = arguments?.getString("ntp_port")?.toInt() ?: 123; start() }
     override fun onStart() {
+        if (scenario == "desktop-log" || scenario == "desktop-log-cold") {
+            DesktopLogPhoneChecks(this, previewRun, scenario == "desktop-log-cold").run(); return
+        }
         if (scenario == "operate-layout") { OperateLayoutPhoneChecks(this, previewRun).run(); return }
         if (scenario == "time-startup" || scenario == "gps-startup") { TimeStartupPhoneChecks(this, previewRun, scenario == "gps-startup").run(); return }
         if (scenario in setOf("diagnostics-smoke", "diagnostics-interrupt", "diagnostics-cold", "diagnostics-sustained", "diagnostics-lan")) {

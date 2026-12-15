@@ -9,7 +9,7 @@ and historical observations. It is not release qualification.
 | Area | Implementation | Evidence / remaining boundary |
 | --- | --- | --- |
 | Station settings | Persistent callsign and locator, explicit save/read errors. | JVM persistence tests and phone reopening. Operating profiles and NTP/GPS preferences have separate persistence coverage. |
-| LAN | Heartbeat/status, live/replayed decodes, bounded history and explicit Replay/Clear. | Wire/loopback/ViewModel tests and accepted LAN changes. Full desktop log/command integration is absent. |
+| LAN | Heartbeat/status, live/replayed decodes, bounded history and explicit Replay/Clear. | Wire/loopback/ViewModel tests and accepted LAN changes. [Desktop log review](WSJT_CB_INTEGRATION.md#review-desktop-contacts) uses a scripted UDP sender. Remote TX remains unavailable. |
 | USB discovery | Device descriptors, recognized serial drivers and explicit Android permission requests. | Permission-state JVM coverage; actual OTG/CAT/radio interoperability remains unverified. |
 | CB codec and hash sessions | Stateless packing/unpacking plus isolated, bounded RX hash learning with explicit ambiguity. | Desktop-derived JVM/phone fixtures. Full decoder plausibility and QSO admission are separate concerns. |
 | Generated audio file | Message-to-PCM and Android WAV export. | Independent channel fixtures and A51 generation/export; speaker playback and scheduling are qualified separately below. |
@@ -21,7 +21,7 @@ and historical observations. It is not release qualification.
 | Live local reception | Automatic complete-slot decoding, bounded work/history and per-run CB hash learning. | R12 desktop-speaker to A51-microphone reception plus real UI/lifecycle checks below. RX and explicitly started TX/AutoSeq use the operating service; see continuous-session checks below. |
 | Spectrum and waterfall | 2 Hz microphone display, 96-row history, zoom/pan, independent RX/TX selection and decoded-frequency markers. | A51 physical-tone, acoustic FT8 and UI checks below. Cursors do not filter, tune or transmit. |
 | CB operating context | Offline division/country labels and receive filters for local/LAN activity. | 350 pinned divisions and 1,249 original C++ lookup comparisons; message/filter tests and a short physical acoustic/UDP UI regression described in [the guide](CB_OPERATING_CONTEXT.md). Worked uses saved local contacts. |
-| ADIF files and complete log backup | Reviewed ADI import/export/share, non-destructive merge and full pending/saved backup. | [Pinned desktop ADIF methods and real-device checks](ADIF.md#reproduce-the-compatibility-check); no desktop LAN log import. |
+| ADIF files and complete log backup | Reviewed ADI import/export/share, non-destructive merge and full pending/saved backup. | [Pinned desktop ADIF methods and real-device checks](ADIF.md#reproduce-the-compatibility-check). |
 | Session diagnostics | Explicit bounded private reports, atomic checkpoints, export and deletion. | UI/file/recovery checks and 15-minute actual RX on A51/S25 FE; see current qualification below. |
 | Local QSO log | Durable completion candidates, reviewed/manual/imported contacts, edit/search and Worked history. | Domain/ViewModel tests and [real SQLite/acoustic/UI reproduction](LOGBOOK.md#reproduce-checks); feature PR records the exact tested CI/device. No CAT readback or RF confirmation is inferred. |
 
@@ -516,7 +516,7 @@ PR; synthetic callback traces alone do not qualify physical integration.
 - Physical OTG permission/detach, a documented radio/CAT connection, USB audio,
   CAT/PTT and actual radio/RF observations. Radio VOX is operator-configured. Bench speaker scheduling
   and phone audio recovery are covered separately above.
-- Desktop LAN TX and QSO/LoggedADIF event integration; physical logging/automation
+- Desktop LAN TX and live desktop interoperability checks, physical logging/automation
   through future CAT/USB backends. Local acoustic AutoSeq/logging and file-based
   ADIF exchange have separate completed qualification.
 

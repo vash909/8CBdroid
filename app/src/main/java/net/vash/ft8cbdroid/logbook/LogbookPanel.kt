@@ -21,6 +21,7 @@ fun LogbookPanel(state: LogbookState, model: LogbookViewModel, station: StationI
         Text(if (draft.expectedVersion != null) "Edit QSO" else if (draft.origin == QsoOrigin.LOCAL_AUDIO) "Review completed exchange" else "Manual QSO",
             style = MaterialTheme.typography.titleLarge)
         Text(if (draft.origin == QsoOrigin.LOCAL_AUDIO) "Source: local phone audio. Review the contact and confirm the radio dial; audio completion alone is not RF proof."
+            else if (draft.origin == QsoOrigin.WSJT_CB_LAN) "Source: WSJT-CB LAN. Route and original time source are unverified."
             else if (draft.origin == QsoOrigin.ADIF_IMPORT) "Source: imported ADIF. Route and original time source are unverified."
             else "Source: manual operator entry. Confirm the contact details and radio dial frequency.")
         LogField("Station CB callsign", draft.ownCall, state.busy) { model.edit { d -> d.copy(ownCall = it) } }
@@ -74,8 +75,8 @@ fun LogbookPanel(state: LogbookState, model: LogbookViewModel, station: StationI
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("${entry.details.ownCall} → ${entry.details.peerCall}", style = MaterialTheme.typography.titleMedium)
                         Text("${Instant.ofEpochMilli(entry.details.startedUtcMillis)} → ${Instant.ofEpochMilli(entry.details.endedUtcMillis)}")
-                        Text("FT8 · ${if (entry.origin == QsoOrigin.ADIF_IMPORT) "imported" else "confirmed"} dial ${mhz(entry.details.dialHz)} MHz")
-                        Text(when (entry.origin) { QsoOrigin.MANUAL -> "Manual entry"; QsoOrigin.LOCAL_AUDIO -> "Local audio · operator reviewed"; QsoOrigin.ADIF_IMPORT -> "Imported ADIF" })
+                        Text("FT8 · ${if (entry.origin in setOf(QsoOrigin.ADIF_IMPORT, QsoOrigin.WSJT_CB_LAN)) "imported" else "confirmed"} dial ${mhz(entry.details.dialHz)} MHz")
+                        Text(when (entry.origin) { QsoOrigin.MANUAL -> "Manual entry"; QsoOrigin.LOCAL_AUDIO -> "Local audio · operator reviewed"; QsoOrigin.ADIF_IMPORT -> "Imported ADIF"; QsoOrigin.WSJT_CB_LAN -> "WSJT-CB LAN" })
                         Text(entry.routeDescription, style = MaterialTheme.typography.bodySmall)
                         Text("Time: ${when (entry.timeBasis) { QsoTimeBasis.CORRECTED_APP_UTC -> "corrected app UTC"; QsoTimeBasis.OPERATOR_UTC -> "operator entered UTC"; QsoTimeBasis.IMPORTED_UTC -> "imported UTC" }}")
                         Text("Reports: sent ${entry.details.sentReport ?: "—"} / received ${entry.details.receivedReport ?: "—"}")

@@ -99,6 +99,14 @@ class UdpWsjtCbBridge internal constructor(
         }
     }
 
+    override fun selectLogSource(peer: DesktopPeer, enabled: Boolean) {
+        synchronized(lock) {
+            val state = mutableState.value
+            if (state.peer == peer && enabled != (state.inbox != null))
+                mutableState.value = state.copy(inbox = if (enabled) DesktopInbox() else null)
+        }
+    }
+
     override fun clearDecodes() {
         synchronized(lock) { mutableState.value = mutableState.value.copy(decodes = emptyList()) }
     }
@@ -163,7 +171,11 @@ class UdpWsjtCbBridge internal constructor(
                     is WsjtCbProtocol.Message.Close -> if (peer != null) clearPeer(active)
                     // Log events do not establish a peer, refresh presence or modify the logbook.
                     is WsjtCbProtocol.Message.QsoLogged,
-                    is WsjtCbProtocol.Message.LoggedAdif,
+                    is WsjtCbProtocol.Message.LoggedAdif -> {
+                        val inbox = state.value.inbox ?: continue
+                        val updated = inbox.append(message)
+                        publish(active) { if (it.inbox === inbox) it.copy(inbox = updated) else it }
+                    }
                     is WsjtCbProtocol.Message.Unsupported -> Unit
                 }
             }
@@ -192,7 +204,7 @@ class UdpWsjtCbBridge internal constructor(
 
     private fun clearPeer(active: Session) {
         active.peer = null
-        publish(active) { it.copy(phase = LanPhase.LISTENING, peer = null, status = null, decodes = emptyList()) }
+        publish(active) { it.copy(phase = LanPhase.LISTENING, peer = null, inbox = null, status = null, decodes = emptyList()) }
     }
 
     private fun publish(active: Session, change: (LanState) -> LanState) {
