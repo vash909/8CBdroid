@@ -27,6 +27,11 @@ internal class ChannelProtocol(callsign: String) {
         val self = nick.equals(sender, true)
         val channel = CHANNEL.equals(target, true)
         val rename = ChatEvent.Ended("The network changed your nickname. Disconnected to protect your station identity.")
+        // Report a network ban without exposing IP addresses or arbitrary server text.
+        if (trailing.contains("DroneBL", ignoreCase = true) &&
+            (command == "ERROR" || command == "465" || command == "KILL" && nick.equals(target, true) ||
+                command == "KICK" && channel && nick.equals(parts.getOrNull(2), true)))
+            return ChatEvent.Ended("Access denied by DroneBL. Check your public IP at dronebl.org/lookup or contact Azzurra.")
         return when (command) {
             "PING" -> {
                 val token = trailing.ifEmpty { target }
@@ -47,6 +52,7 @@ internal class ChannelProtocol(callsign: String) {
             "NICK" -> if (self) rename else null
             "PRIVMSG" -> if (joined && channel && !self && sender.isNotBlank() && '!' in prefix &&
                 trailing.isNotBlank() && trailing.none { it.isISOControl() }) ChatEvent.Message(sender, trailing) else null
+            "KILL" -> if (nick.equals(target, true)) ChatEvent.Ended("Disconnected by the network.") else null
             "KICK" -> if (channel && nick.equals(parts.getOrNull(2), true)) ChatEvent.Ended("Removed from $CHANNEL.") else null
             "PART" -> if (self && channel) ChatEvent.Ended("Left $CHANNEL.") else null
             "433", "436", "437" -> ChatEvent.Ended("Nickname in use. Retry with your saved callsign later.")

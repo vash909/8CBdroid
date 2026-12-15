@@ -639,7 +639,7 @@ Run `./gradlew --no-daemon :protocol:irc:test :app:testDebugUnitTest`.
 The IRC loopback test exercises the real socket reader and writer on a local
 connection. It never uses the public service. The Android instrumentation
 scenario `chat-ui` checks the offline tab, missing station, nickname collision,
-manual retry, send and receive, saved identity change and session clearing with
+manual retry, send and receive, incoming messages while on Operate, saved identity change and session clearing with
 an isolated station and a scripted chat backend.
 
 The separate `chat-live` scenario connects to Azzurra and joins `#xzgroup` under

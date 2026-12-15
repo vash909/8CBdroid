@@ -130,7 +130,9 @@ Check the reason and reconnect manually. There is no nickname editor or fallback
 
 Send plain text up to 380 UTF-8 bytes. The local copy indicates queueing,
 not confirmed delivery. Channel switching, commands and direct messages are
-unavailable. The last 150 messages stay in memory during the session.
+unavailable. Chat continues to receive while you switch to Operate or Settings. The last
+150 messages stay in memory during the session. A network ban that names
+DroneBL displays a specific notice without copying the IP address into the UI.
 **Disconnect**, a connection failure or a saved station change clears both
 transcript and draft. Editing an unsaved station draft has no effect. Chat has
 no dedicated background service and never starts automatically. In-app abuse

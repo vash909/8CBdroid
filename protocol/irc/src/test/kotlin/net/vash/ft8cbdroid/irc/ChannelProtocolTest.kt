@@ -61,6 +61,18 @@ class ChannelProtocolTest {
         assertTrue(output.isEmpty())
     }
 
+    @Test fun networkBanIsDistinguishedFromChannelText() {
+        join()
+        assertTrue(receive(":user!u@host PRIVMSG #xzgroup :DroneBL") is ChatEvent.Message)
+        assertNull(receive(":server KILL Other :DroneBL"))
+        for (frame in listOf("ERROR :Closing link", ":server 465 CB_1AT_XY :Ban", ":server KILL CB_1AT_XY :Ban",
+            ":moderator!u@host KICK #xzgroup CB_1AT_XY :Ban")) {
+            val event = receive("$frame 192.0.2.1 DroneBL") as ChatEvent.Ended
+            assertTrue(event.reason.contains("DroneBL"))
+            assertFalse(event.reason.contains("192.0.2.1"))
+        }
+    }
+
     @Test fun commandsLineBreaksAndOversizedMessagesAreBlocked() {
         join()
         for (text in listOf(" /nick X", "/join #other", "", "a\r\nNICK x", "line\n", "\u0001ACTION hi", "é".repeat(191)))

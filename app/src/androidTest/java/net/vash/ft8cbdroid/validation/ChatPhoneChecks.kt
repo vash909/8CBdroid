@@ -19,7 +19,7 @@ import net.vash.ft8cbdroid.core.StationIdentity
 import net.vash.ft8cbdroid.core.chat.*
 import net.vash.ft8cbdroid.irc.AzzurraClient
 import net.vash.ft8cbdroid.settings.StationSettingsUiState
-import net.vash.ft8cbdroid.ui.RadioTheme
+import net.vash.ft8cbdroid.EightCbApp
 import org.json.JSONObject
 
 /** Synthetic station state never changes the device's saved station. Only chat-live connects to IRC. */
@@ -58,10 +58,11 @@ class ChatPhoneChecks(private val test: Instrumentation, private val run: String
 
             val live = scenario == "chat-live"
             val station = MutableStateFlow(StationSettingsUiState(isLoading = false))
-            var opened = false
+            var receive: ((ChatEvent) -> Unit)? = null
             var attempt = 0
             var sent = 0
             val scripted = ChatClient { _, emit ->
+                receive = emit
                 object : ChatSession {
                     override fun start() {
                         if (++attempt == 1) emit(ChatEvent.Ended("Nickname in use."))
@@ -81,12 +82,16 @@ class ChatPhoneChecks(private val test: Instrumentation, private val run: String
                 chat = ViewModelProvider(current, factory)["chat-fixture", ChatViewModel::class.java]
                 model = chat
                 current.setContent {
-                    RadioTheme { ChatPanel(chat.uiState.collectAsState().value, chat) { opened = true } }
+                    EightCbApp(station.collectAsState().value, chatContent = { openStation ->
+                        ChatPanel(chat.uiState.collectAsState().value, chat, openStation)
+                    })
                 }
             }
+            click("Chat")
             shown("Open Station")
             click("Open Station")
-            main { check(opened) }
+            shown("CB callsign")
+            click("Chat")
             val identity = StationIdentity("989XZ981", "JN44")
             station.value = StationSettingsUiState(saved = identity, isLoading = false)
             shown("989XZ981  ·  IRC CB_989XZ981")
@@ -108,6 +113,14 @@ class ChatPhoneChecks(private val test: Instrumentation, private val run: String
                 shown("Test reply")
                 shown("1AT/XY")
                 check(sent == 1)
+                click("Operate")
+                main { requireNotNull(receive)(ChatEvent.Message("CB_1XZ988", "Received while operating")) }
+                click("Chat")
+                shown("Connected")
+                shown("Received while operating")
+                shown("Test reply")
+                check(attempt == 2)
+                report.put("same_session_receives_while_on_operate", true)
                 station.value = station.value.copy(draft = StationIdentity("26AT101", "JN44"))
                 shown("Test reply")
                 station.value = station.value.copy(saved = station.value.draft)
