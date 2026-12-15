@@ -11,7 +11,7 @@ import java.util.UUID
 import net.vash.ft8cbdroid.core.CbCallsign
 
 enum class AdifBandPolicy { WSJT_CB_11M, FREQUENCY_ONLY }
-data class AdifIssue(val record: Int, val message: String)
+data class AdifIssue(val record: Int, val message: String, val endInferred: Boolean = false)
 data class AdifImport(val records: List<QsoRecord>, val issues: List<AdifIssue>, val warnings: List<AdifIssue>)
 
 /** Bounded ASCII ADI scanner. Lengths, not tag-looking values, delimit fields. No XML/network access. */
@@ -82,7 +82,7 @@ object Adif {
                     val start = utc(required("QSO_DATE"), required("TIME_ON"))
                     val end = when {
                         fields["TIME_OFF"].isNullOrBlank() && fields["QSO_DATE_OFF"].isNullOrBlank() -> {
-                            warnings.add(AdifIssue(number, "No end time; start UTC was reused.")); start
+                            warnings.add(AdifIssue(number, "No end time; start UTC was reused.", endInferred = true)); start
                         }
                         fields["TIME_OFF"].isNullOrBlank() -> error("QSO_DATE_OFF requires TIME_OFF.")
                         fields["QSO_DATE_OFF"].isNullOrBlank() -> {

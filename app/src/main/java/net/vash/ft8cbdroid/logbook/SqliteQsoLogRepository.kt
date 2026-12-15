@@ -22,7 +22,7 @@ class SqliteQsoLogRepository(context: Context, name: String = DATABASE_NAME) : Q
             instance ?: SqliteQsoLogRepository(context.applicationContext).also { instance = it }
         }
     }
-    private val helper = object : SQLiteOpenHelper(context.applicationContext, name, null, 2,
+    private val helper = object : SQLiteOpenHelper(context.applicationContext, name, null, 3,
         DatabaseErrorHandler { /* Preserve damaged data for recovery instead of Android's default deletion. */ }) {
         override fun onConfigure(db: SQLiteDatabase) { db.execSQL("PRAGMA synchronous=FULL") }
         override fun onCreate(db: SQLiteDatabase) {
@@ -35,8 +35,8 @@ class SqliteQsoLogRepository(context: Context, name: String = DATABASE_NAME) : Q
             db.execSQL("CREATE INDEX qsos_worked ON qsos(own_call,peer_call)")
         }
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-            // The layout is unchanged; version 2 protects imported-origin values from older apps.
-            if (oldVersion != 1 || newVersion != 2) throw SQLiteException("Unsupported log schema upgrade. Existing data was kept.")
+            // The layout is unchanged; version 3 protects LAN origin values from older apps.
+            if (oldVersion !in 1..2 || newVersion != 3) throw SQLiteException("Unsupported log schema upgrade. Existing data was kept.")
         }
         override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
             throw SQLiteException("This log needs a newer app. Existing data was kept.")

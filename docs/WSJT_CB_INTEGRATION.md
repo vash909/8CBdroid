@@ -20,7 +20,7 @@ and the WSJT-X comparison inventory are documented in
 - Recovery from malformed datagrams, unknown message types and bind failures.
 - An explicit receive foreground service keeps the listener alive across navigation, rotation, background and screen-off; notification Stop ends it.
 
-Desktop log import, radio-control commands, audio streaming, multicast and
+Radio-control commands, audio streaming, multicast and
 automatic network scanning are not implemented. LAN options
 are retained across rotation, but are not persisted after process termination.
 
@@ -42,11 +42,40 @@ guessing the desktop time zone.
 
 Logged ADIF (type 12) preserves one nonblank UTF-8 byte-array payload, including
 the ADIF header and record terminator. ADIF field validation belongs to the
-existing importer. No station fallback, deduplication or persistence runs on
-receipt. The [Qt fixtures](../protocol/wsjtcb/src/test/resources/qt-log-events.txt)
+existing importer. A selected desktop must supply the station callsign, start
+UTC and valid FT8 details. Type 12 must contain a single valid ADIF record.
+The phone never substitutes its station identity. The [Qt fixtures](../protocol/wsjtcb/src/test/resources/qt-log-events.txt)
 were serialized independently with Qt 5.15.15 using both stream versions.
 Run `./gradlew --no-daemon :protocol:wsjtcb:test` to check both readers and
 listener recovery after malformed packets.
+
+### Review desktop contacts
+
+1. Start LAN reception as described below. Open **Logbook** and check the
+   instance ID, address and port before tapping **Select desktop for log**.
+   Use only a trusted LAN. UDP cannot authenticate the sender.
+2. Log a new FT8 contact on that desktop. The phone retains up to 100 distinct
+   events in memory. A Decode or Replay never adds a contact. Stop, timeout,
+   Close, process exit or **Stop and discard previews** clears the inbox.
+3. Choose **Review desktop QSO**. Check both callsigns, UTC, reports and
+   frequency. **Cancel** leaves the proposal available. **Import contact**
+   saves the chosen record locally with the WSJT-CB LAN origin.
+
+Both packet types share an identity based on the normalized station pair,
+FT8, start UTC second and exact Hz. Compatible fields combine, retaining the
+more precise timestamp. Contradictory variants stay visible for review.
+Contacts with the same pair within 60 seconds, including pending local
+exchanges, require explicit review even at a different frequency. **Keep this
+version** saves a separate entry if its identity is new. Replays of an imported
+identity cannot overwrite edits or add a second record, even after restart.
+A full backup preserves this identity. The desktop receives no log writes.
+
+For a scripted phone check, run the debug instrumentation scenarios
+`desktop-log` and `desktop-log-cold` with the same unique `preview_run` token,
+force-stopping the app between them. The first uses UDP loopback and exercises
+selection, cancellation, confirmation, editing, ADIF and backup. The second
+checks replay after restart and removes the marked fixture. Use a test device
+with a backed-up log and run both stages. This check uses no radio or audio.
 
 ## Desktop setup and phone test
 

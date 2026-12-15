@@ -7,7 +7,7 @@ import net.vash.ft8cbdroid.core.StationIdentity
 import net.vash.ft8cbdroid.core.qso.CbQsoPhase
 import net.vash.ft8cbdroid.core.qso.CbQsoSnapshot
 
-enum class QsoOrigin { LOCAL_AUDIO, MANUAL, ADIF_IMPORT }
+enum class QsoOrigin { LOCAL_AUDIO, MANUAL, ADIF_IMPORT, WSJT_CB_LAN }
 enum class QsoTimeBasis { CORRECTED_APP_UTC, OPERATOR_UTC, IMPORTED_UTC }
 
 /** Dial frequency is operator-confirmed, never CAT readback or a measured RF frequency. */
@@ -48,6 +48,7 @@ data class QsoRecord(val id: String, val completionId: String?, val version: Int
         QsoOrigin.LOCAL_AUDIO -> "Built-in phone microphone / speaker"
         QsoOrigin.MANUAL -> "Operator entry; route unverified"
         QsoOrigin.ADIF_IMPORT -> "Imported ADIF; route unverified"
+        QsoOrigin.WSJT_CB_LAN -> "WSJT-CB LAN · route unverified"
     }
     fun validate() {
         require(id.isNotBlank() && id.length <= 80 && version > 0)

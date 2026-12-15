@@ -87,6 +87,17 @@ class LogbookViewModel(private val repository: QsoLogRepository) : ViewModel() {
         reload()
     }
     fun query(value: String) { state.value = state.value.copy(query = value.take(100)) }
+    fun importDesktop(before: QsoLogSnapshot, record: QsoRecord, reviewedDuplicate: Boolean) {
+        val current = state.value
+        if (current.busy || !current.workedAvailable || current.draft != null || current.snapshot != before) return
+        require(record.origin == QsoOrigin.WSJT_CB_LAN)
+        val allowed = if (reviewedDuplicate) setOf(record.id) else emptySet()
+        request {
+            val result = repository.merge(LogMergeCommand(before, QsoLogSnapshot(listOf(record)), allowed))
+            state.value = state.value.copy(snapshot = result, notice = "Desktop contact imported.")
+        }
+    }
+
     fun manual(station: StationIdentity?, referenceHz: Long, now: Instant = Instant.now()) {
         if (state.value.busy || !state.value.loaded || state.value.draft != null) return
         val d = QsoDetails(station?.callsign.orEmpty(), "", now.toEpochMilli(), now.toEpochMilli(), station?.grid.orEmpty(), dialHz = referenceHz)

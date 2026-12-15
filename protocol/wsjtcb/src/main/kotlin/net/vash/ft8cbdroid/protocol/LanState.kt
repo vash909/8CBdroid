@@ -56,4 +56,5 @@ data class LanState(
     val status: DesktopStatus? = null,
     val error: String? = null,
     val decodes: List<LanDecode> = emptyList(),
+    val inbox: DesktopInbox? = null,
 )

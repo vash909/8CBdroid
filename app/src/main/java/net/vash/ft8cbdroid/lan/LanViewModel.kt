@@ -46,6 +46,9 @@ class LanViewModel(private val bridge: WsjtCbBridge, private val startSession: (
     val receivingOrStarting get() = current().let { it.active || it.busy }
     val failureReason get() = current().let { it.error ?: it.connection.error }
 
+    fun selectLogSource(peer: net.vash.ft8cbdroid.protocol.DesktopPeer, enabled: Boolean) = bridge.selectLogSource(peer, enabled)
+    fun isCurrent(inbox: net.vash.ft8cbdroid.protocol.DesktopInbox) = bridge.state.value.inbox === inbox
+
     fun changePort(value: String) {
         if (current().canEdit) inputs.update { it.copy(port = value.filter { char -> char in '0'..'9' }.take(5), error = null) }
     }

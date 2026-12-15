@@ -56,7 +56,7 @@ object LogbookStoreChecks {
             val legacy = repo.read(); repo.close()
             open(name).use { it.version = 1 }
             repo = SqliteQsoLogRepository(context, name)
-            check(repo.read() == legacy); open(name).use { check(it.version == 2) }
+            check(repo.read() == legacy); open(name).use { check(it.version == 3) }
             val imported = QsoRecord("adif-$run", null, 1, QsoOrigin.ADIF_IMPORT,
                 detail.copy(peerCall = "14AT101", startedUtcMillis = 12000, notes = "Imported café"), timeBasis = QsoTimeBasis.IMPORTED_UTC)
             val extra = imported.copy(id = "second-$run", details = imported.details.copy(peerCall = "161AT101"))
@@ -68,8 +68,9 @@ object LogbookStoreChecks {
             check(repo.read() == legacy) // Both earlier inserts rolled back with the pending write.
             open(name).use { it.execSQL("DROP TRIGGER import_abort") }
             repo.merge(merge); repo.merge(merge)
-            repo.close(); repo = SqliteQsoLogRepository(context, name)
+            repo.close(); open(name).use { it.version = 2 }; repo = SqliteQsoLogRepository(context, name)
             val reopened = repo.read()
+            open(name).use { check(it.version == 3) }
             check(reopened.records.size == legacy.records.size + 2 && reopened.pending.single() == restoredPending)
             check(reopened.records.first { it.id == imported.id } == imported)
             check(runCatching { repo.merge(merge.copy(incoming = QsoLogSnapshot(listOf(imported.copy(id = "stale-$run"))))) }.isFailure)
@@ -77,12 +78,12 @@ object LogbookStoreChecks {
             val full = LogBackup.decode(LogBackup.encode(reopened))
             check(full.records.toSet() == reopened.records.toSet() && full.pending == reopened.pending)
             context.openOrCreateDatabase(futureName, Context.MODE_PRIVATE, null).use {
-                it.execSQL("CREATE TABLE marker (value TEXT)"); it.execSQL("INSERT INTO marker VALUES ('preserve')"); it.version = 3
+                it.execSQL("CREATE TABLE marker (value TEXT)"); it.execSQL("INSERT INTO marker VALUES ('preserve')"); it.version = 4
             }
             val future = SqliteQsoLogRepository(context, futureName)
             try { check(runCatching { future.read() }.isFailure) } finally { future.close() }
             open(futureName).use { db ->
-                check(db.version == 3)
+                check(db.version == 4)
                 db.rawQuery("SELECT value FROM marker", null).use { check(it.moveToFirst() && it.getString(0) == "preserve") }
             }
             val badFile = context.getDatabasePath(corruptName); val bad = byteArrayOf(1, 2, 3, 4, 5)
@@ -96,7 +97,7 @@ object LogbookStoreChecks {
             return JSONObject().put("result", "PASS").put("restart_and_duplicate_completion", true)
                 .put("atomic_rollback_and_retry", true).put("concurrent_idempotence", true)
                 .put("optimistic_edits_and_time_provenance", true).put("manual_origin_and_worked_scope", true)
-                .put("schema1_upgrade_preserves_rows", true).put("import_atomic_rollback_idempotence_cold_reopen", true)
+                .put("schema1_and_2_upgrade_preserves_rows", true).put("import_atomic_rollback_idempotence_cold_reopen", true)
                 .put("stale_preview_rejected_and_full_backup_roundtrip", true).put("future_schema_preserved", true).put("corrupt_bytes_preserved", true)
         } finally {
             repo.close()
