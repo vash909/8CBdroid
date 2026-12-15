@@ -101,6 +101,9 @@ class WaveformPhoneChecks : Instrumentation() {
     }
     override fun onCreate(arguments: Bundle?) { super.onCreate(arguments); radioInput = arguments?.getString("radio_input") == "true"; scenario = arguments?.getString("scenario"); previewRun = arguments?.getString("preview_run") ?: ""; ntpHost = arguments?.getString("ntp_host") ?: "time.cloudflare.com"; ntpPort = arguments?.getString("ntp_port")?.toInt() ?: 123; start() }
     override fun onStart() {
+        if (scenario == "chat-ui" || scenario == "chat-live") {
+            ChatPhoneChecks(this, previewRun, requireNotNull(scenario)).run(); return
+        }
         if (scenario == "desktop-log" || scenario == "desktop-log-cold") {
             DesktopLogPhoneChecks(this, previewRun, scenario == "desktop-log-cold").run(); return
         }

@@ -138,7 +138,7 @@ class LiveReceivePhoneChecks(private val instrumentation: Instrumentation, priva
                 PhoneNavigation.click(instrumentation, "Settings")
                 await("settings retains capture") { main { audio.uiState.value.phase == CapturePhase.CAPTURING } }
                 PhoneNavigation.click(instrumentation, "Chat")
-                show("Chat between 8CBdroid operators is coming later.")
+                show("#xzgroup")
                 PhoneNavigation.click(instrumentation, "Operate")
                 PhoneNavigation.click(instrumentation, "Stop RX")
             } else main { audio.stop(clear = true) }
@@ -152,7 +152,7 @@ class LiveReceivePhoneChecks(private val instrumentation: Instrumentation, priva
                 .put("stop_clears_results_and_hashes", true).put("actual_builtin_microphone", true)
                 .put("local_origin_and_message_visible_in_ui", true)
                 .put("decoded_marker_visible_and_selects_rx", true)
-                .put("operating_home", operate).put("sent_tab_and_chat_placeholder", operate)
+                .put("operating_home", operate).put("sent_tab_and_chat_destination", operate)
                 .put("native_calls_after_stop", NativeFt8Engine.workSnapshot().nativeCalls)
             File(context.cacheDir, "r12-live-report.json").writeText(report.toString(2))
             output.putString("live_report", report.toString()); output.putString("live_result", "PASS"); code = Activity.RESULT_OK

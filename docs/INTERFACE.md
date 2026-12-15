@@ -112,8 +112,29 @@ reports/screenshots stay in private app cache. A UI test is not radio evidence.
 
 ## Chat
 
-Chat is a placeholder. It opens no socket, creates no account, lists no invented
-users and provides no send action. Its behavior will be defined separately.
+Save a CB callsign and locator in **Settings → Station**. Open **Chat** to
+review the station, network nickname and destination. **Connect** joins the
+public channel `#xzgroup` on [Azzurra](https://www.azzurra.chat/come-connettersi/)
+using `irc.azzurra.chat` on TLS port 6697. No IRC account is required by the app.
+Azzurra sees your IP address. Other participants can see your nickname and
+messages, and they or the network may keep logs. See the network's
+[privacy policy](https://www.azzurra.chat/en/privacy/) and
+[staff contacts](https://www.azzurra.chat/contatti/).
+
+Azzurra rejects leading digits. The app prefixes the complete callsign with
+`CB_` and encodes a slash as an underscore. For example, `1AT106` becomes
+`CB_1AT106` and `1AT/XY` becomes `CB_1AT_XY`. The transcript shows matching
+nicknames as callsigns. Anyone can choose an available nickname, so this is
+no proof of identity. A collision, rejection or forced rename ends the session.
+Check the reason and reconnect manually. There is no nickname editor or fallback.
+
+Send plain text up to 380 UTF-8 bytes. The local copy indicates queueing,
+not confirmed delivery. Channel switching, commands and direct messages are
+unavailable. The last 150 messages stay in memory during the session.
+**Disconnect**, a connection failure or a saved station change clears both
+transcript and draft. Editing an unsaved station draft has no effect. Chat has
+no dedicated background service and never starts automatically. In-app abuse
+reports and moderation controls are still pending. Its behavior will be defined separately.
 
 ## Visual references
 

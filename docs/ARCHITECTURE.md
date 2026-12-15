@@ -11,8 +11,11 @@ Settings owns configuration/tool pages. `ReceiveRuntime` holds the process-local
 capture, clock, station, profile, LAN, manual operating and logbook graph outside Activity stores; `ReceiveService`
 owns explicit active reception and authorized operating output, with a foreground
 notification and Stop controls. Navigation,
-rotation, background and screen-off observe the same session. The Chat page
-performs no chat networking, while an already started receiver can continue.
+rotation, background and screen-off observe the same session. The Activity-scoped
+`ChatViewModel` observes saved Station state independently of the receiver.
+It retains a bounded in-memory conversation across navigation and rotation.
+Only explicit Connect opens a TLS connection. A saved identity change invalidates
+the session and late callbacks. Chat has no logbook or radio write path.
 ManualOperatingViewModel freezes one explicit CB message and owns
 one scheduled speaker send, using the same retained PhoneAudioCoordinator as
 Message tools. Protocol templates/peer selection and QSO admission/advice live in core; Android output and
@@ -34,6 +37,8 @@ app (Compose, ViewModels, DataStore, Android USB/document access)
  │    └── core
  ├── dsp:ft8 (NativeFt8Engine + JNI bridge)
  │    └── core
+ ├── protocol:irc (fixed Azzurra channel, registration, TLS and message framing)
+ │    └── core
  ├── protocol:ntp (SNTP wire validation, bounded DNS/UDP backend)
  │    └── core
  └── protocol:wsjtcb (wire codec, UDP listener and peer state)
@@ -44,7 +49,7 @@ engineprobe (separate development APK; offline and explicit acoustic entry point
 reference/wsjtcb (host-only original sources, adapters and expected fixtures)
 ```
 
-`core`, `protocol:ntp` and `protocol:wsjtcb` are Kotlin/JVM modules, testable
+`core`, `protocol:ntp`, `protocol:irc` and `protocol:wsjtcb` are Kotlin/JVM modules, testable
 without Android. The Android native library is built from source through `dsp:ft8`;
 Fortran, Qt and Boost are host reference-test dependencies, not APK runtimes.
 Main-app packages exclude the reference corpus. The separate probe packages test
