@@ -4,14 +4,14 @@ Start with the [repository README](../README.md) for current capabilities and
 phone-audio setup. The app implements local FT8 RX/manual TX/AutoSeq, continuous
 sessions, a durable log with ADIF exchange/backups, and LAN monitoring
 with reviewed desktop contact import. [Validation](VALIDATION.md) records the exact scope of device evidence;
-CAT/PTT, qualified USB audio, desktop LAN TX and chat remain unavailable.
+CAT/PTT, qualified USB audio, and desktop LAN TX remain unavailable.
 
 ## Use and test the app
 
 | Guide | Purpose |
 | --- | --- |
 | [Operating profiles](OPERATING_PROFILES.md) | Save radio/audio/LAN setups, restore disconnected configuration and handle validation/migration errors. |
-| [Interface and navigation](INTERFACE.md) | Operate, settings, source selection, manual acoustic TX controls and the Chat placeholder. |
+| [Interface and navigation](INTERFACE.md) | Operate, settings, source selection, manual acoustic TX controls and single-channel IRC chat. |
 | [CB countries and receive filters](CB_OPERATING_CONTEXT.md) | Pinned offline divisions, sender context, All/CQ/To-me display filters and unknown identities. |
 | [Local QSO log](LOGBOOK.md) | Durable completion reviews, saved/manual/imported contacts, edit/search, recovery and Worked filtering. |
 | [ADIF and log backups](ADIF.md) | Import/export/share, duplicate review, non-destructive restore and 11m consumer compatibility. |

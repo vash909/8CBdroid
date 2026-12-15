@@ -8,7 +8,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import net.vash.ft8cbdroid.audio.CaptureUiState
 import net.vash.ft8cbdroid.core.CbCallsign
@@ -111,19 +110,4 @@ fun AudioSourceSettings(source: OperatingSource, capture: CaptureUiState, onSour
     OutlinedTextField(value = "Phone speaker / USB output", onValueChange = {}, enabled = false,
         label = { Text("Transmit audio") }, modifier = Modifier.fillMaxWidth())
     Text("Live transmit output is unavailable. Message tools offers an explicit phone-speaker preview.", style = MaterialTheme.typography.bodySmall, color = RadioColors.muted)
-}
-
-@Composable
-fun ChatPlaceholder() {
-    Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Surface(shape = MaterialTheme.shapes.large, border = BorderStroke(1.dp, RadioColors.line), color = RadioColors.panel) {
-                Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) { NavigationGlyph(AppDestination.CHAT) }
-            }
-            Text("A place to connect.", style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
-            Text("Chat between 8CBdroid operators is coming later.", style = MaterialTheme.typography.bodyLarge,
-                color = RadioColors.muted, textAlign = TextAlign.Center)
-            Text("COMING SOON", style = MaterialTheme.typography.labelSmall, color = RadioColors.gold)
-        }
-    }
 }

@@ -9,6 +9,7 @@ and historical observations. It is not release qualification.
 | Area | Implementation | Evidence / remaining boundary |
 | --- | --- | --- |
 | Station settings | Persistent callsign and locator, explicit save/read errors. | JVM persistence tests and phone reopening. Operating profiles and NTP/GPS preferences have separate persistence coverage. |
+| Chat | Explicit TLS connection to Azzurra and a fixed public channel with station-derived nicknames. | JVM tests cover identity, framing, rejection, loopback and session isolation. See [Chat checks](#chat-checks). |
 | LAN | Heartbeat/status, live/replayed decodes, bounded history and explicit Replay/Clear. | Wire/loopback/ViewModel tests and accepted LAN changes. [Desktop log review](WSJT_CB_INTEGRATION.md#review-desktop-contacts) uses a scripted UDP sender. Remote TX remains unavailable. |
 | USB discovery | Device descriptors, recognized serial drivers and explicit Android permission requests. | Permission-state JVM coverage; actual OTG/CAT/radio interoperability remains unverified. |
 | CB codec and hash sessions | Stateless packing/unpacking plus isolated, bounded RX hash learning with explicit ambiguity. | Desktop-derived JVM/phone fixtures. Full decoder plausibility and QSO admission are separate concerns. |
@@ -631,3 +632,19 @@ headless completion staging. Match the successful CI APKs to the tested commit,
 independently decode and measure the physical recordings, and record exact device
 results in the feature PR. Prior foreground cancellation evidence remains
 historical; it does not assert that navigation cancels current operating output.
+
+## Chat checks
+
+Run `./gradlew --no-daemon :protocol:irc:test :app:testDebugUnitTest`.
+The IRC loopback test exercises the real socket reader and writer on a local
+connection. It never uses the public service. The Android instrumentation
+scenario `chat-ui` checks the offline tab, missing station, nickname collision,
+manual retry, send and receive, incoming messages while on Operate, saved identity change and session clearing with
+an isolated station and a scripted chat backend.
+
+The separate `chat-live` scenario connects to Azzurra and joins `#xzgroup` under
+a synthetic test nickname, making the test connection visible to the network
+and channel. Run only with permission. It sends no channel messages and
+disconnects after checking the join. Neither scenario overwrites Station.
+These checks do not qualify automatic reconnect, moderation or delivery to
+another public client.
