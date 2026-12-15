@@ -6,6 +6,7 @@ import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.io.File
@@ -28,6 +29,11 @@ class DesktopLogPhoneChecks(private val test: Instrumentation, private val run: 
             check(SystemClock.elapsedRealtime() < deadline) { "Timed out waiting for $label" }
             SystemClock.sleep(60)
         }
+    }
+    private fun contains(node: AccessibilityNodeInfo?, text: String): Boolean {
+        if (node == null) return false
+        if (node.text?.toString() == text) return true
+        return (0 until node.childCount).any { contains(node.getChild(it), text) }
     }
     private fun click(label: String) = PhoneNavigation.click(test, label)
     private fun DataOutputStream.field(value: String) {
@@ -109,7 +115,8 @@ class DesktopLogPhoneChecks(private val test: Instrumentation, private val run: 
                     check(saved.origin == QsoOrigin.WSJT_CB_LAN && saved.details.notes == "Edited $run" && saved.version == 2)
                     remove = row.id
                     await("replay blocked") {
-                        PhoneNavigation.root(test)?.findAccessibilityNodeInfosByText("Saved version kept")?.isNotEmpty() == true
+                        val root = PhoneNavigation.root(test)
+                        contains(root, "Saved version kept · desktop data differs") && !contains(root, "Review desktop QSO")
                     }
                     check(snapshot() == before)
                     report.put("cold_replay_kept_edited_contact", true)

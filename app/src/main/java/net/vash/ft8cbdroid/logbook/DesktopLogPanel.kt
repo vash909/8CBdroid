@@ -27,7 +27,7 @@ fun DesktopLogPanel(connection: LanState, lan: LanViewModel, log: LogbookState, 
         return
     }
     OutlinedButton({ lan.selectLogSource(peer, false) }) { Text("Stop and discard previews") }
-    Text("${inbox.contacts.size} previews · ${inbox.rejected} rejected · cleared on disconnect")
+    Text("Previews ${inbox.contacts.size} · ${inbox.rejected} rejected · cleared on disconnect")
     if (inbox.dropped) Text("Showing only the latest 100 distinct events.")
     val before = log.snapshot
     val ready = available && log.workedAvailable && !log.busy
