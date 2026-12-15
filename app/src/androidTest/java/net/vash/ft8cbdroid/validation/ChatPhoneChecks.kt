@@ -12,6 +12,13 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import java.io.File
+import java.net.InetSocketAddress
+import java.net.DatagramSocket
+import java.security.KeyStore
+import java.security.cert.CertificateFactory
+import javax.net.ssl.SSLContext
+import javax.net.ssl.TrustManagerFactory
+import net.vash.ft8cbdroid.irc.TlsIrcClient
 import kotlinx.coroutines.flow.MutableStateFlow
 import net.vash.ft8cbdroid.MainActivity
 import net.vash.ft8cbdroid.chat.*
@@ -22,8 +29,8 @@ import net.vash.ft8cbdroid.settings.StationSettingsUiState
 import net.vash.ft8cbdroid.EightCbApp
 import org.json.JSONObject
 
-/** Synthetic station state never changes the device's saved station. Only chat-live connects to IRC. */
-class ChatPhoneChecks(private val test: Instrumentation, private val run: String, private val scenario: String) {
+/** Synthetic station state never changes the device's saved station. Only chat-live uses the public service. */
+class ChatPhoneChecks(private val test: Instrumentation, private val run: String, private val scenario: String, private val fixture: String?) {
     private val context get() = test.targetContext
     private fun main(block: () -> Unit) = test.runOnMainSync { block() }
     private fun click(label: String) = PhoneNavigation.click(test, label)
@@ -41,10 +48,58 @@ class ChatPhoneChecks(private val test: Instrumentation, private val run: String
     }
     private fun shown(label: String) = await(label) { contains(PhoneNavigation.root(test), label) }
 
+    /** Trust a one-run local CA only inside this test client. No system or application trust changes. */
+    private fun loopbackClient(): ChatClient {
+        val (port, encoded) = requireNotNull(fixture).split(':', limit = 2)
+        val address = InetSocketAddress("127.0.0.1", port.toInt())
+        val ca = CertificateFactory.getInstance("X.509").generateCertificate(
+            android.util.Base64.decode(encoded, android.util.Base64.URL_SAFE).inputStream())
+        val store = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
+            load(null, null)
+            setCertificateEntry("fixture", ca)
+        }
+        val trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(store) }
+        val tls = SSLContext.getInstance("TLS").apply { init(null, trust.trustManagers, null) }
+        return TlsIrcClient({ address }, { tls.socketFactory })
+    }
+
+    private fun recovery(chat: ChatViewModel, report: JSONObject) {
+        shown("First session")
+        main { chat.edit("Send once") }
+        click("Send")
+        await("retry delay") { chat.uiState.value.phase == ChatPhase.RETRY_WAIT }
+        check(!chat.uiState.value.canSend)
+        click("Operate")
+        await("rejoined channel", 20) { chat.uiState.value.messages.any { it.text == "After reconnect" } }
+        click("Chat")
+        shown("After reconnect")
+        val recovered = chat.uiState.value
+        check(recovered.retry == 1 && recovered.messages.map { it.text } ==
+            listOf("First session", "Send once", "After reconnect"))
+        report.put("rejoined_without_replay_or_private_messages", true)
+        main { chat.edit("End fixture") }
+        click("Send")
+        shown("Removed from #xzgroup.")
+        check(chat.uiState.value.phase == ChatPhase.OFFLINE)
+        for (failure in listOf("wrong_host", "untrusted_issuer")) {
+            click("Connect")
+            shown("Secure connection failed. Check device time and network.")
+            check(chat.uiState.value.phase == ChatPhase.OFFLINE)
+            report.put(failure + "_rejected", true)
+        }
+        click("Connect")
+        shown("Retry 1/3 in 2 s")
+        click("Disconnect")
+        SystemClock.sleep(2600)
+        check(chat.uiState.value.phase == ChatPhase.OFFLINE)
+        report.put("kick_and_manual_stop_cancel_recovery", true)
+    }
+
     fun run() {
         val report = JSONObject().put("run", run)
         var screen: MainActivity? = null
         var model: ChatViewModel? = null
+        var stopLan: (() -> Unit)? = null
         try {
             val current = test.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
             screen = current
@@ -56,7 +111,31 @@ class ChatPhoneChecks(private val test: Instrumentation, private val run: String
             click("Operate")
             report.put("production_tab_starts_offline", true)
 
-            val live = scenario == "chat-live"
+            val controlled = scenario == "chat-recovery"
+            val runtime = current.receiveRuntime
+            if (controlled) {
+                val lan = runtime.lan
+                await("profiles") { runtime.profiles.uiState.value.ready && runtime.logbook.uiState.value.loaded }
+                check(!runtime.session.uiState.value.active && !runtime.manual.uiState.value.hasTxOperation)
+                val before = runtime.logbook.uiState.value.snapshot
+                val source = runtime.profiles.uiState.value.receiveLan
+                val port = DatagramSocket(0).use { it.localPort }
+                stopLan = {
+                    val retained = lan.uiState.value.active && lan.uiState.value.connection.listenPort == port
+                    main { runtime.stop() }
+                    await("stop LAN") { !lan.uiState.value.active && !runtime.session.uiState.value.active }
+                    main { runtime.profiles.temporarySource(source) }
+                    check(retained && runtime.logbook.uiState.value.snapshot == before)
+                    report.put("lan_and_log_preserved", true)
+                }
+                main {
+                    runtime.profiles.temporarySource(true)
+                    lan.changeAddress("127.0.0.1")
+                    lan.changePort(port.toString())
+                    lan.start()
+                }
+                await("LAN listening") { lan.uiState.value.active }
+            }
             val station = MutableStateFlow(StationSettingsUiState(isLoading = false))
             var receive: ((ChatEvent) -> Unit)? = null
             var attempt = 0
@@ -76,9 +155,14 @@ class ChatPhoneChecks(private val test: Instrumentation, private val run: String
                     override fun close() = Unit
                 }
             }
+            val client = when (scenario) {
+                "chat-live" -> AzzurraClient
+                "chat-recovery" -> loopbackClient()
+                else -> scripted
+            }
             lateinit var chat: ChatViewModel
             main {
-                val factory = viewModelFactory { initializer { ChatViewModel(station, if (live) AzzurraClient else scripted) } }
+                val factory = viewModelFactory { initializer { ChatViewModel(station, client) } }
                 chat = ViewModelProvider(current, factory)["chat-fixture", ChatViewModel::class.java]
                 model = chat
                 current.setContent {
@@ -97,14 +181,15 @@ class ChatPhoneChecks(private val test: Instrumentation, private val run: String
             shown("989XZ981  ·  IRC CB_989XZ981")
             shown("irc.azzurra.chat · TLS 6697")
             click("Connect")
-            if (!live) {
+            if (scenario == "chat-ui") {
                 shown("Nickname in use.")
                 click("Connect")
             }
             await("connection", 35) { chat.uiState.value.phase != ChatPhase.CONNECTING }
             check(chat.uiState.value.phase == ChatPhase.ONLINE) { chat.uiState.value.notice ?: "Join failed" }
             shown("Connected")
-            if (live) {
+            if (controlled) recovery(chat, report)
+            else if (scenario == "chat-live") {
                 report.put("tls_and_fixed_channel_join", true)
                 SystemClock.sleep(1500)
             } else {
@@ -131,13 +216,14 @@ class ChatPhoneChecks(private val test: Instrumentation, private val run: String
                 shown("Connected")
                 report.put("scripted_conflict_retry_send_receive_station_change", true)
             }
-            click("Disconnect")
+            if (!controlled) click("Disconnect")
             shown("Disconnected")
             check(current.receiveRuntime.station.uiState.value.saved == original && chat.uiState.value.messages.isEmpty())
             report.put("disconnect_and_original_station", true).put("result", "PASS")
         } catch (e: Throwable) {
             report.put("result", "FAIL").put("error", e.toString())
         } finally {
+            runCatching { stopLan?.invoke() }.onFailure { report.put("cleanup_error", it.toString()).put("result", "FAIL") }
             main { model?.disconnect(); screen?.finish() }
             File(context.cacheDir, "$scenario-report.json").writeText(report.toString())
         }

@@ -5,19 +5,22 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import net.vash.ft8cbdroid.core.StationIdentity
 import net.vash.ft8cbdroid.core.chat.*
 import net.vash.ft8cbdroid.irc.AzzurraClient
 import net.vash.ft8cbdroid.settings.StationSettingsUiState
 
-enum class ChatPhase { OFFLINE, CONNECTING, ONLINE }
+enum class ChatPhase { OFFLINE, CONNECTING, ONLINE, RETRY_WAIT }
 data class ChatState(
     val call: String? = null,
     val phase: ChatPhase = ChatPhase.OFFLINE,
     val messages: List<ChatEvent.Message> = emptyList(),
     val draft: String = "",
     val notice: String? = null,
+    val retry: Int = 0,
 ) {
     val nickname get() = call?.let(OperatorChat::nickname)
     val canSend get() = phase == ChatPhase.ONLINE && OperatorChat.validText(draft)
@@ -25,6 +28,8 @@ data class ChatState(
 
 class ChatViewModel(private val station: StateFlow<StationSettingsUiState>, private val client: ChatClient) : ViewModel() {
     companion object {
+        // One budget per explicit Connect, even if an unstable server briefly lets us join.
+        val retrySeconds = listOf(2, 5, 10)
         fun factory(station: StateFlow<StationSettingsUiState>) = viewModelFactory {
             initializer { ChatViewModel(station, AzzurraClient) }
         }
@@ -34,6 +39,7 @@ class ChatViewModel(private val station: StateFlow<StationSettingsUiState>, priv
     val uiState = state.asStateFlow()
     private var identity: StationIdentity? = null
     private var connection: ChatSession? = null
+    private var pendingRetry: Job? = null
     private var generation = 0L
 
     init {
@@ -52,20 +58,22 @@ class ChatViewModel(private val station: StateFlow<StationSettingsUiState>, priv
     }
 
     fun connect() {
-        if (!syncStation() || connection != null) return
+        if (!syncStation() || state.value.phase != ChatPhase.OFFLINE) return
+        open()
+    }
+
+    private fun open() {
+        if (!syncStation()) return
         val call = state.value.call ?: return
         val ticket = ++generation
-        state.value = ChatState(call, ChatPhase.CONNECTING)
+        state.value = state.value.copy(phase = ChatPhase.CONNECTING, notice = null)
         val session = client.session(call) { event ->
             viewModelScope.launch {
                 if (ticket != generation || !syncStation()) return@launch
                 when (event) {
                     ChatEvent.Joined -> state.value = state.value.copy(phase = ChatPhase.ONLINE)
                     is ChatEvent.Message -> if (state.value.phase == ChatPhase.ONLINE) append(event)
-                    is ChatEvent.Ended -> {
-                        disconnect()
-                        state.value = state.value.copy(notice = event.reason)
-                    }
+                    is ChatEvent.Ended -> ended(event)
                 }
             }
         }
@@ -73,8 +81,31 @@ class ChatViewModel(private val station: StateFlow<StationSettingsUiState>, priv
         session.start()
     }
 
+    private fun ended(event: ChatEvent.Ended) {
+        val current = state.value
+        val seconds = retrySeconds.getOrNull(current.retry)
+        if (!event.retryable || seconds == null) {
+            disconnect()
+            val reason = if (event.retryable) "Automatic retries exhausted. Connect again when ready." else event.reason
+            state.value = state.value.copy(notice = reason)
+            return
+        }
+        val ticket = ++generation
+        connection?.close()
+        connection = null
+        state.value = current.copy(phase = ChatPhase.RETRY_WAIT, retry = current.retry + 1, notice = event.reason)
+        pendingRetry = viewModelScope.launch {
+            delay(seconds * 1000L)
+            if (ticket != generation) return@launch
+            pendingRetry = null
+            open()
+        }
+    }
+
     fun disconnect() {
         generation++
+        pendingRetry?.cancel()
+        pendingRetry = null
         connection?.close()
         connection = null
         state.value = ChatState(call = state.value.call)

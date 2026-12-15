@@ -29,7 +29,7 @@ object OperatorChat {
 sealed interface ChatEvent {
     data object Joined : ChatEvent
     data class Message(val nick: String, val text: String) : ChatEvent
-    data class Ended(val reason: String) : ChatEvent
+    data class Ended(val reason: String, val retryable: Boolean = false) : ChatEvent
 }
 
 /** Each explicit connection owns one session. Delivery callbacks can arrive on a worker thread. */

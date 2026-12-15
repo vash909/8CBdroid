@@ -133,10 +133,19 @@ not confirmed delivery. Channel switching, commands and direct messages are
 unavailable. Chat continues to receive while you switch to Operate or Settings. The last
 150 messages stay in memory during the session. A network ban that names
 DroneBL displays a specific notice without copying the IP address into the UI.
-**Disconnect**, a connection failure or a saved station change clears both
-transcript and draft. Editing an unsaved station draft has no effect. Chat has
-no dedicated background service and never starts automatically. In-app abuse
-reports and moderation controls are still pending. Its behavior will be defined separately.
+
+A dropped connection or timeout triggers up to three reconnect attempts per
+explicit **Connect**, after delays of 2, 5 and 10 seconds. A brief successful
+join does not reset that limit. The transcript and unsent draft stay visible
+during recovery. Sending resumes only after the server confirms the join.
+Messages are never resent automatically. Messages posted by others during a
+network outage may be missing.
+
+**Disconnect**, a saved station change, an exhausted retry budget or a terminal
+error clears the session. Certificate errors, redirects, nickname conflicts,
+kicks and bans require manual action. Editing an unsaved station draft has no
+effect. Chat has no dedicated background service and never starts on launch.
+In-app reporting and moderation controls are still pending.
 
 ## Visual references
 
