@@ -41,6 +41,7 @@ def certificates(folder):
     for issuer in ("fixture", "unknown"):
         openssl("req", "-new", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
                 "-subj", "/CN=" + issuer, "-addext", "basicConstraints=critical,CA:TRUE",
+                "-addext", "keyUsage=critical,keyCertSign,cRLSign",
                 "-keyout", issuer + ".key", "-out", issuer + ".crt")
     ca = ssl.PEM_cert_to_DER_cert((folder / "fixture.crt").read_text())
     return (base64.urlsafe_b64encode(ca).decode(), issue("valid", "irc.azzurra.chat", "fixture"),
