@@ -19,6 +19,11 @@ checks the saved identity, opens a new TLS socket, waits for welcome before
 joining and waits for channel membership before allowing sends. Each socket
 owns its own outbound queue. Disconnect and station changes invalidate the
 retry timer and late callbacks. Chat has no logbook or radio write path.
+A dedicated preferences DataStore holds the rules version and blocked nickname
+keys. Mutes and transcript entries are session-only. The UI limits pending
+message callbacks and visible history to 150 each. Under overload additional
+messages may be dropped. Session control events bypass this limit. Reporting
+creates an email draft only after the user previews the selected fields.
 ManualOperatingViewModel freezes one explicit CB message and owns
 one scheduled speaker send, using the same retained PhoneAudioCoordinator as
 Message tools. Protocol templates/peer selection and QSO admission/advice live in core; Android output and

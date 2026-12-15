@@ -113,7 +113,8 @@ reports/screenshots stay in private app cache. A UI test is not radio evidence.
 ## Chat
 
 Save a CB callsign and locator in **Settings → Station**. Open **Chat** to
-review the station, network nickname and destination. **Connect** joins the
+review the station, network nickname and destination. Read and accept the
+[channel rules](CHAT_MODERATION.md) to enable **Connect**. It joins the
 public channel `#xzgroup` on [Azzurra](https://www.azzurra.chat/come-connettersi/)
 using `irc.azzurra.chat` on TLS port 6697. No IRC account is required by the app.
 Azzurra sees your IP address. Other participants can see your nickname and
@@ -145,7 +146,8 @@ network outage may be missing.
 error clears the session. Certificate errors, redirects, nickname conflicts,
 kicks and bans require manual action. Editing an unsaved station draft has no
 effect. Chat has no dedicated background service and never starts on launch.
-In-app reporting and moderation controls are still pending.
+Use **•••** on incoming messages to mute, block or prepare a report. See
+[chat moderation](CHAT_MODERATION.md) for email handoff and privacy details.
 
 ## Visual references
 

@@ -118,7 +118,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         val stationViewModel = receiveRuntime.station
-        val chat = ViewModelProvider(this, ChatViewModel.factory(stationViewModel.uiState))[ChatViewModel::class.java]
+        val chat = ViewModelProvider(this, ChatViewModel.factory(stationViewModel.uiState,
+            ChatPreferencesRepository(applicationContext.chatPreferences)))[ChatViewModel::class.java]
         lanViewModel = receiveRuntime.lan
         val usbViewModel = ViewModelProvider(this, UsbViewModel.factory(applicationContext))[UsbViewModel::class.java]
         val hamlibViewModel = ViewModelProvider(this)[HamlibViewModel::class.java]
