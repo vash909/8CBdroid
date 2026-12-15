@@ -20,12 +20,33 @@ and the WSJT-X comparison inventory are documented in
 - Recovery from malformed datagrams, unknown message types and bind failures.
 - An explicit receive foreground service keeps the listener alive across navigation, rotation, background and screen-off; notification Stop ends it.
 
-Desktop LAN QSO/LoggedADIF parsing, radio-control commands, audio streaming, multicast and
+Desktop log import, radio-control commands, audio streaming, multicast and
 automatic network scanning are not implemented. LAN options
 are retained across rotation, but are not persisted after process termination.
 
 File-based ADIF exchange is implemented separately; see [ADIF exchange](ADIF.md).
-It does not enable LAN log events or remote TX.
+The listener reads log packets without saving contacts, changing activity,
+selecting a desktop or extending its timeout. No log or TX command is sent.
+
+### Desktop log wire events
+
+Schemas 2 and 3 use Qt 5.2 and 5.4 stream formats respectively. QSO Logged
+(type 5) reads the end timestamp, DX call/grid, frequency in Hz, mode, both
+reports, power, comments and name. The optional suffix begins with start time,
+then operator and station details, exchanges and propagation mode. The pinned
+[MessageClient writer](https://github.com/vash909/WSJT-CB/blob/94f776d54946fe43db5e0bb9c966b1595c7b7d97/Network/MessageClient.cpp)
+also writes satellite, satellite mode and RX frequency text. Missing trailing
+fields are accepted at complete field boundaries. UTC and fixed-offset times
+are normalized to instants. Local and named-zone times are rejected to avoid
+guessing the desktop time zone.
+
+Logged ADIF (type 12) preserves one nonblank UTF-8 byte-array payload, including
+the ADIF header and record terminator. ADIF field validation belongs to the
+existing importer. No station fallback, deduplication or persistence runs on
+receipt. The [Qt fixtures](../protocol/wsjtcb/src/test/resources/qt-log-events.txt)
+were serialized independently with Qt 5.15.15 using both stream versions.
+Run `./gradlew --no-daemon :protocol:wsjtcb:test` to check both readers and
+listener recovery after malformed packets.
 
 ## Desktop setup and phone test
 

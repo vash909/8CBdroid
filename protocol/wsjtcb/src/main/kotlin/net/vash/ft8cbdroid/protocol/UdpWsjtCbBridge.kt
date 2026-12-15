@@ -161,6 +161,9 @@ class UdpWsjtCbBridge internal constructor(
                         publish(active) { it.copy(decodes = emptyList()) }
                     }
                     is WsjtCbProtocol.Message.Close -> if (peer != null) clearPeer(active)
+                    // Log events do not establish a peer, refresh presence or modify the logbook.
+                    is WsjtCbProtocol.Message.QsoLogged,
+                    is WsjtCbProtocol.Message.LoggedAdif,
                     is WsjtCbProtocol.Message.Unsupported -> Unit
                 }
             }

@@ -2,8 +2,7 @@
 
 **Logbook**, available on Operate and in Settings, stores contacts locally on the
 phone. No account or cloud service is required. Review pending exchanges, add a
-manual contact, search callsigns/notes and edit saved entries. ADIF import/export/share and full log backups are available; see [log exchange](ADIF.md). Desktop LAN
-log events remain unimplemented.
+manual contact, search callsigns/notes and edit saved entries. ADIF import/export/share and full log backups are available; see [log exchange](ADIF.md). Desktop LAN log import remains unavailable.
 
 ## Completed local exchanges
 
