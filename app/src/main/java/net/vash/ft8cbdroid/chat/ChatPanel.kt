@@ -27,7 +27,8 @@ fun ChatPanel(state: ChatState, model: ChatViewModel, station: () -> Unit) {
                     Text(OperatorChat.CHANNEL, style = MaterialTheme.typography.titleLarge)
                     Text(when (state.phase) {
                         ChatPhase.OFFLINE -> "Disconnected"
-                        ChatPhase.CONNECTING -> "Connecting…"
+                        ChatPhase.CONNECTING -> if (state.retry == 0) "Connecting…" else "Reconnecting…"
+                        ChatPhase.RETRY_WAIT -> "Retry ${state.retry}/${ChatViewModel.retrySeconds.size} in ${ChatViewModel.retrySeconds[state.retry - 1]} s"
                         ChatPhase.ONLINE -> "Connected"
                     }, color = if (online) RadioColors.olive else RadioColors.muted)
                 }
@@ -46,7 +47,8 @@ fun ChatPanel(state: ChatState, model: ChatViewModel, station: () -> Unit) {
                 Text("Azzurra sees your IP address. Other users can see your nickname and messages. The network or participants may keep logs.")
                 Text("Disconnecting clears this chat on your phone. Network support: irc@azzurra.chat", style = MaterialTheme.typography.bodySmall)
                 Button(model::connect, Modifier.fillMaxWidth()) { Text("Connect") }
-            } else if (online) {
+            } else if (online || state.retry > 0) {
+                if (!online) LinearProgressIndicator(Modifier.fillMaxWidth())
                 HorizontalDivider()
                 LazyColumn(Modifier.fillMaxWidth().height((height - 280.dp).coerceAtLeast(120.dp)),
                     reverseLayout = true, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom)) {
@@ -60,11 +62,11 @@ fun ChatPanel(state: ChatState, model: ChatViewModel, station: () -> Unit) {
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(state.draft, model::edit, Modifier.weight(1f), singleLine = true,
-                        label = { Text("Message") }, isError = state.draft.isNotBlank() && !state.canSend)
+                    OutlinedTextField(state.draft, model::edit, Modifier.weight(1f), singleLine = true, enabled = online,
+                        label = { Text("Message") }, isError = online && state.draft.isNotBlank() && !state.canSend)
                     Button(model::send, enabled = state.canSend) { Text("Send") }
                 }
-                if (state.draft.isNotBlank() && !state.canSend)
+                if (online && state.draft.isNotBlank() && !state.canSend)
                     Text("Use plain text up to ${OperatorChat.MAX_BYTES} UTF-8 bytes. Commands and line breaks are blocked.")
             } else LinearProgressIndicator(Modifier.fillMaxWidth())
         }

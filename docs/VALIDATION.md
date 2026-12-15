@@ -642,9 +642,19 @@ scenario `chat-ui` checks the offline tab, missing station, nickname collision,
 manual retry, send and receive, incoming messages while on Operate, saved identity change and session clearing with
 an isolated station and a scripted chat backend.
 
+For a controlled TLS check install the matching debug and instrumentation
+APKs on an unlocked test phone. With Python 3, OpenSSL and ADB on the path,
+run `python3 scripts/check_chat_phone.py`. Select the device via `ANDROID_SERIAL`
+if needed. This stops the debug app, uses a temporary ADB reverse mapping
+and runs `chat-recovery` against a loopback server. The test trusts an ephemeral
+CA in its own TLS context. Private keys remain in a temporary directory on the
+computer. The test covers registration, PING/PONG, one send, a dropped socket,
+rejoin while viewing Operate, ignored traffic, no resend, kick, rejection of a
+wrong hostname and unknown issuer, and explicit retry cancellation. It checks
+that the LAN listener remains active and the log snapshot stays unchanged.
+
 The separate `chat-live` scenario connects to Azzurra and joins `#xzgroup` under
 a synthetic test nickname, making the test connection visible to the network
 and channel. Run only with permission. It sends no channel messages and
-disconnects after checking the join. Neither scenario overwrites Station.
-These checks do not qualify automatic reconnect, moderation or delivery to
-another public client.
+disconnects after checking the join. These scenarios leave saved Station data intact.
+Moderation and delivery to another public client require separate checks.

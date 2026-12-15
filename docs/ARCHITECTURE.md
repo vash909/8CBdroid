@@ -14,8 +14,11 @@ notification and Stop controls. Navigation,
 rotation, background and screen-off observe the same session. The Activity-scoped
 `ChatViewModel` observes saved Station state independently of the receiver.
 It retains a bounded in-memory conversation across navigation and rotation.
-Only explicit Connect opens a TLS connection. A saved identity change invalidates
-the session and late callbacks. Chat has no logbook or radio write path.
+Explicit Connect starts one session with at most three retries. Each attempt
+checks the saved identity, opens a new TLS socket, waits for welcome before
+joining and waits for channel membership before allowing sends. Each socket
+owns its own outbound queue. Disconnect and station changes invalidate the
+retry timer and late callbacks. Chat has no logbook or radio write path.
 ManualOperatingViewModel freezes one explicit CB message and owns
 one scheduled speaker send, using the same retained PhoneAudioCoordinator as
 Message tools. Protocol templates/peer selection and QSO admission/advice live in core; Android output and
