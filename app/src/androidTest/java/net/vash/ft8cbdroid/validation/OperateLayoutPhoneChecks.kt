@@ -38,6 +38,7 @@ import java.net.InetAddress
 import net.vash.ft8cbdroid.MainActivity
 import net.vash.ft8cbdroid.core.time.TimeMeasurement
 import net.vash.ft8cbdroid.protocol.LanPhase
+import net.vash.ft8cbdroid.protocol.WsjtCbProtocol
 import org.json.JSONObject
 
 /** Real production screen, UTC clock ticks and fifteen simultaneous on-device UDP decodes. No audio/TX. */
@@ -100,6 +101,23 @@ class OperateLayoutPhoneChecks(private val instrumentation: Instrumentation, pri
                 fun send(data: ByteArray) = sender.send(DatagramPacket(data, data.size, InetAddress.getByName("127.0.0.1"), port))
                 send(packet(0) { writeInt(3); utf8("UI fixture"); utf8("test") })
                 await("heartbeat") { main { runtime.lan.uiState.value.connection.phase == LanPhase.CONNECTED } }
+                // Interleave pinned desktop event types and malformed copies before normal activity.
+                val qso = packet(5) {
+                    writeLong(2_461_042L); writeInt(123); writeByte(1)
+                    utf8("26AT101"); utf8(""); writeLong(27_265_000L); utf8("FT8")
+                    utf8("-07"); utf8("+03"); utf8("5"); utf8("Bench"); utf8("")
+                    writeLong(2_461_041L); writeInt(86_355_123); writeByte(1)
+                    utf8(""); utf8("1AT106"); utf8("JN44")
+                }
+                val adif = packet(12) {
+                    utf8("<ADIF_VER:5>3.1.0<EOH><CALL:7>26AT101<MODE:3>FT8<QSO_DATE:8>20251231<TIME_ON:6>235915<FREQ:6>27.265<EOR>")
+                }
+                check(WsjtCbProtocol.readMessage(qso) is WsjtCbProtocol.Message.QsoLogged)
+                check(WsjtCbProtocol.readMessage(adif) is WsjtCbProtocol.Message.LoggedAdif)
+                for (event in listOf(qso, adif)) {
+                    send(event)
+                    send(event.copyOf(event.size - 1))
+                }
                 repeat(15) { i -> send(packet(2) {
                     writeBoolean(i != 14); writeInt(12_300_000); writeInt(-5 - i); writeDouble(.3); writeInt(500 + 100 * i)
                     utf8("~"); utf8("CQ 26AT${100 + i}"); writeBoolean(i == 14); writeBoolean(i == 14)
@@ -110,6 +128,7 @@ class OperateLayoutPhoneChecks(private val instrumentation: Instrumentation, pri
                     val b = Rect(); it.getBoundsInScreen(b); b.height() > 0
                 }
                 check(shown.size >= 8) { "Only ${shown.size} dense messages visible" }
+                report.put("desktop_log_events_and_truncations_preserve_activity", true)
                 report.put("simultaneous_udp_messages", 15).put("visible_dense_messages", shown.size)
                 instrumentation.uiAutomation.takeScreenshot()?.let { bitmap ->
                     File(context.cacheDir, "operate-layout-dense.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }

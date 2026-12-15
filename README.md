@@ -15,11 +15,11 @@ The durable [logbook](docs/LOGBOOK.md) supports completion reviews, manual and
 imported contacts, editing, search and Worked filtering.
 [ADIF import/export/share and full log backups](docs/ADIF.md) use Android's file
 picker with explicit duplicate review. A separate LAN source monitors desktop
-status and decodes. Named operating profiles and optional private diagnostic
+status and decodes. Its [wire codec](docs/WSJT_CB_INTEGRATION.md) also reads desktop log events without saving contacts. Named operating profiles and optional private diagnostic
 reports are also available.
 
 Radio dial, mode, levels and VOX are configured by the operator. CAT/PTT,
-qualified USB audio and desktop LAN TX/log events remain unimplemented. USB
+qualified USB audio and desktop LAN TX/log import remain unimplemented. USB
 discovery and the Hamlib catalog/Dummy check do not establish hardware support.
 Completed audio or a saved log entry does not independently confirm RF transmission.
 

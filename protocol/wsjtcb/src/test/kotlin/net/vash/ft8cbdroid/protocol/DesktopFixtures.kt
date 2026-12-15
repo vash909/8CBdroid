@@ -8,5 +8,11 @@ internal object DesktopFixtures {
     val decode = hex("adbccbda00000003000000020000000757534a542d43420102f55fb2ffffffef3fd0000000000000000003e8000000017e0000000e435120314154313036204a4e34350100")
     val clear = heartbeat.copyOf(23).also { it[11] = 3 }
     val close = heartbeat.copyOf(23).also { it[11] = 6 }
+    // Independent Qt 5.15.15 QDataStream output using Qt_5_2 and Qt_5_4.
+    val logPackets = requireNotNull(DesktopFixtures::class.java.getResource("/qt-log-events.txt"))
+        .readText().lines().filter(String::isNotBlank).associate {
+            it.substringBefore(' ') to hex(it.substringAfter(' '))
+        }
+
     private fun hex(value: String) = value.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 }

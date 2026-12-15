@@ -16,6 +16,28 @@ import org.junit.Test
 class UdpWsjtCbBridgeTest {
     private val loopback = InetAddress.getByName("127.0.0.1")
 
+    @Test fun desktopLogTrafficDoesNotSelectAPeerOrPolluteDecodes() = runBlocking<Unit> {
+        withListener { bridge, port ->
+            desktop().use { other ->
+                desktop().use { sender ->
+                    val logs = DesktopFixtures.logPackets.values
+                    logs.forEach { other.send(port, it) }
+                    sender.send(port, DesktopFixtures.heartbeat)
+                    sender.reply()
+                    logs.forEach {
+                        sender.send(port, it)
+                        sender.send(port, it.copyOf(it.size - 1))
+                    }
+                    sender.send(port, DesktopFixtures.status)
+                    val state = awaitState(bridge) { it.status != null }
+                    assertEquals(sender.localPort, state.peer!!.port)
+                    assertTrue(state.decodes.isEmpty())
+                    assertNull(state.error)
+                }
+            }
+        }
+    }
+
     @Test fun repliesToEphemeralSourcePortAndReceivesStatus() = runBlocking<Unit> {
         withListener { bridge, port ->
             desktop().use { sender ->

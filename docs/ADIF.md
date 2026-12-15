@@ -85,8 +85,7 @@ files for document I/O; download streaming-provider files locally first. Android
 Files contain station/peer calls, times, frequencies and notes. Choose sharing and
 backup destinations accordingly. Keep backups outside app-private storage before
 uninstalling/clearing app data. They contain the log only, not station settings,
-calibration, profiles or time preferences. Desktop LAN QSO/LoggedADIF events remain
-unimplemented.
+calibration, profiles or time preferences. Desktop LAN log import remains unavailable.
 
 ## Reproduce the compatibility check
 

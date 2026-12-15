@@ -4,7 +4,7 @@ Start with the [repository README](../README.md) for current capabilities and
 phone-audio setup. The app implements local FT8 RX/manual TX/AutoSeq, continuous
 sessions, a durable log with ADIF exchange/backups, and separate read-only LAN
 monitoring. [Validation](VALIDATION.md) records the exact scope of device evidence;
-CAT/PTT, qualified USB audio, desktop LAN TX/log events and chat remain unavailable.
+CAT/PTT, qualified USB audio, desktop LAN TX/log import and chat remain unavailable.
 
 ## Use and test the app
 
