@@ -23,6 +23,14 @@ import java.net.Socket
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import net.vash.ft8cbdroid.MainActivity
+import net.vash.ft8cbdroid.core.message.EncodingMode
+import net.vash.ft8cbdroid.core.radio.PttPhase
+import net.vash.ft8cbdroid.core.time.*
+import net.vash.ft8cbdroid.message.CatSlotButton
+import net.vash.ft8cbdroid.message.WaveformViewModel
+import net.vash.ft8cbdroid.message.WaveformExporter
+import net.vash.ft8cbdroid.audio.AndroidAudioPreview
+import net.vash.ft8cbdroid.dsp.NativeFt8Engine
 import net.vash.ft8cbdroid.hamlib.NativeRadioReader
 import net.vash.ft8cbdroid.radio.HamlibViewModel
 import net.vash.ft8cbdroid.core.radio.RadioSnapshot
@@ -113,14 +121,37 @@ class UsbSerialPhoneChecks(private val test: Instrumentation, private val run: S
                     }
                 }, reader = NativeRadioReader)
                 lateinit var model: UsbViewModel
+                lateinit var waveform: WaveformViewModel
+                val clock = ReceiveClock(TimeSource {
+                    ClockReading(SystemClock.elapsedRealtimeNanos(), System.currentTimeMillis())
+                })
+                fun syncFixture() {
+                    val now = clock.source.read()
+                    val boundary = (now.unixMillis / 30000 + 1) * 30000
+                    clock.apply(TimeMeasurement("test", now.monotonicNanos, (boundary - 8000) * 1000000, 1.0, now))
+                }
                 test.runOnMainSync {
                     val factory = viewModelFactory { initializer { UsbViewModel(inventory, controller, profiles) } }
                     model = ViewModelProvider(current, factory)["usb-fixture", UsbViewModel::class.java]
+                    val audio = viewModelFactory { initializer {
+                        WaveformViewModel(NativeFt8Engine(), WaveformExporter { _, _ -> },
+                            preview = AndroidAudioPreview(context), clock = clock)
+                    } }
+                    waveform = ViewModelProvider(current, audio)["ptt-fixture", WaveformViewModel::class.java]
+                    waveform.selectOutput(waveform.uiState.value.outputs.first().id)
+                    waveform.previewGain("1")
+                    waveform.generate("CQ 1AT106", EncodingMode.AUTOMATIC)
                     current.setContent {
                         MaterialTheme {
                             Column(Modifier.verticalScroll(rememberScrollState())) {
                                 UsbPanel(model.uiState.collectAsState().value, profiles.collectAsState().value, model.serial.collectAsState().value,
-                                    model::refresh, model::requestPermission, model::cancelPermission, model::open, model::closePort, model::readStatus, model::change)
+                                    model::refresh, model::requestPermission, model::cancelPermission, model::open, model::closePort, model::readStatus, model::change, model.ptt.collectAsState().value)
+                                val wave = waveform.uiState.collectAsState().value
+                                model.serial.collectAsState().value.snapshot?.let { before ->
+                                    CatSlotButton("FT-710", before, wave.canPlay && wave.latency != null) {
+                                        waveform.queueSlot(model.scheduledPtt(it))
+                                    }
+                                }
                             }
                         }
                     }
@@ -185,6 +216,58 @@ class UsbSerialPhoneChecks(private val test: Instrumentation, private val run: S
                     await("TX interlock") { model.serial.value.notice?.contains("Nothing sent") == true }
                     check(model.serial.value.snapshot == null)
                     report.put("dial_mode_readback_mismatch_tx_guard", true)
+                    click("Read radio status")
+                    status()
+                    await("waveform") { waveform.uiState.value.summary != null && model.serial.value.snapshot != null }
+                    test.runOnMainSync { waveform.measureLatency() }
+                    await("speaker calibration") { !waveform.uiState.value.isPlaying }
+                    check(waveform.uiState.value.latency != null) { waveform.uiState.value.error.orEmpty() }
+                    click("Queue with CAT PTT…")
+                    click("Cancel")
+                    check(model.ptt.value == PttPhase.IDLE && peer.getInputStream().available() == 0)
+                    fun key() {
+                        click("Queue with CAT PTT…")
+                        syncFixture()
+                        click("Transmit one slot")
+                        await("PTT queued") { model.ptt.value == PttPhase.WAITING }
+                        peer.soTimeout = 10000
+                        status()
+                        answer("TX1;", "")
+                        answer("TX;", "TX1;")
+                        await("PTT active") { model.ptt.value == PttPhase.ACTIVE }
+                    }
+                    key()
+                    peer.soTimeout = 19000
+                    answer("TX0;", "")
+                    answer("TX;", "TX0;")
+                    await("complete slot") { !waveform.uiState.value.isPlaying }
+                    val wave = waveform.uiState.value
+                    check(wave.error == null && (wave.playback?.playedFrames ?: 0) >= 180000) { wave.error.orEmpty() }
+                    check(model.ptt.value == PttPhase.IDLE && model.serial.value.snapshot == null)
+                    report.put("ptt_speaker_frames", wave.playback?.playedFrames)
+                    click("Read radio status")
+                    status()
+                    await("read for Stop") { model.serial.value.snapshot != null }
+                    key()
+                    test.runOnMainSync { waveform.stopPreview() }
+                    answer("TX0;", "")
+                    answer("TX;", "TX1;")
+                    await("unconfirmed release") { model.ptt.value == PttPhase.UNCERTAIN && model.serial.value.phase == PortPhase.CLOSED }
+                    check(peer.getInputStream().read() == -1)
+                }
+                click(open)
+                await("recovery port") { model.serial.value.phase == PortPhase.OPEN }
+                server.accept().use { peer ->
+                    peer.soTimeout = 3000
+                    check(model.ptt.value == PttPhase.UNCERTAIN)
+                    click("Read radio status")
+                    for ((query, reply) in listOf("ID;" to "ID0800;", "FA;" to "FA027265000;",
+                        "MD0;" to "MD02;", "SH0;" to "SH0016;", "TX;" to "TX0;")) {
+                        query.forEach { check(peer.getInputStream().read() == it.code) }
+                        peer.getOutputStream().write(reply.toByteArray())
+                    }
+                    await("verified recovery") { model.ptt.value == PttPhase.IDLE && model.serial.value.snapshot != null }
+                    report.put("ptt_stop_uncertain_manual_recovery", true)
                     click("Close port")
                     await("close") { model.serial.value.phase == PortPhase.CLOSED }
                     check(peer.getInputStream().read() == -1)
@@ -214,7 +297,7 @@ class UsbSerialPhoneChecks(private val test: Instrumentation, private val run: S
                 report.put("detach_and_wrong_identity_fail_closed", true)
                 inventory.access(UsbAccess.NOT_REQUESTED)
                 click("Request USB permission")
-                check(attempts == 4 && model.serial.value.phase == PortPhase.CLOSED)
+                check(attempts == 5 && model.serial.value.phase == PortPhase.CLOSED)
                 report.put("permission_busy_retry_loopback_close_detach", true)
             }
             report.put("result", "PASS")

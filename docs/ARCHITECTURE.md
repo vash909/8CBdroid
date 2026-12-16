@@ -267,7 +267,11 @@ owns the operating ViewModel and log completion callback, so no Activity is need
 for execution. Explicit output authorization belongs to one microphone-service
 generation and requires successful mediaPlayback promotion. Stop invalidates it
 before joined cleanup; no output state is persisted. [Continuous sessions](CONTINUOUS_RECEPTION.md)
-cover RX and operating TX; Message tools output remains foreground-only. Manual CAT changes are isolated from operating TX. PTT control remains unavailable.
+cover RX and operating TX; Message tools output remains foreground-only. Manual CAT changes are isolated from operating TX. Only the separate Message tools CAT queue uses
+`ScheduledPtt`. It claims the same audio owner, consumes one USB snapshot
+and holds the serial lock through the scheduled output and release check.
+A sibling coroutine runs the release path on cancellation or watchdog expiry,
+including during delayed audio cleanup. No native getter runs while keyed.
 
 ## Microphone visualization
 

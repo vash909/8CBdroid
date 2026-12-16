@@ -15,7 +15,7 @@ TX off. A profile is configuration, not a connection or hardware qualification.
    and non-serial models cannot be chosen. The baud must fit the model's declared
    range. Save and apply the profile, then open a port explicitly in
    [USB / CAT](USB_CAT.md). Changing the applied profile ends an open serial
-   session. Supported models can explicitly request a CAT snapshot. Manual dial and sideband controls depend on the model. PTT control remains unavailable.
+   session. Supported models can explicitly request a CAT snapshot. Manual dial and sideband controls depend on the model. A separate [one-slot PTT action](USB_CAT.md#one-slot-ptt) requires a fresh RX check.
 4. Choose input and output route types independently of CAT. Input preference
    selects an available Android input of that type. If absent, reception is
    unavailable until the route appears or you explicitly select another input.

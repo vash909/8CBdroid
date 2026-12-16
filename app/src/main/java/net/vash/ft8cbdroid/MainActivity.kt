@@ -50,6 +50,7 @@ import net.vash.ft8cbdroid.audio.SpectrumHost
 import net.vash.ft8cbdroid.audio.SpectrumPanel
 import net.vash.ft8cbdroid.audio.LiveReceivePanel
 import net.vash.ft8cbdroid.message.MessagePreviewPanel
+import net.vash.ft8cbdroid.message.CatSlotButton
 import net.vash.ft8cbdroid.message.HashSessionViewModel
 import net.vash.ft8cbdroid.message.HashSessionUiState
 import net.vash.ft8cbdroid.message.WaveformViewModel
@@ -61,6 +62,8 @@ import net.vash.ft8cbdroid.core.StationIdentity
 import net.vash.ft8cbdroid.usb.PortState
 import net.vash.ft8cbdroid.core.UsbRadioConfig
 import net.vash.ft8cbdroid.usb.UsbPanel
+import net.vash.ft8cbdroid.core.radio.PttPhase
+import net.vash.ft8cbdroid.core.radio.canKey
 import net.vash.ft8cbdroid.core.radio.RadioChange
 import net.vash.ft8cbdroid.core.radio.RadioSnapshot
 import net.vash.ft8cbdroid.usb.UsbInventoryState
@@ -328,6 +331,8 @@ class MainActivity : ComponentActivity() {
                 onMeasureLatency = waveformViewModel::measureLatency,
                 onSlotPeriod = waveformViewModel::period,
                 onQueueSlot = waveformViewModel::queueSlot,
+                ptt = usbViewModel.ptt.collectAsStateWithLifecycle().value,
+                onQueuePtt = { waveformViewModel.queueSlot(usbViewModel.scheduledPtt(it)) },
                 onResumeReceive = waveformViewModel::resumeReceive,
                 onSaveWaveform = { if (waveformViewModel.prepareExport()) wavDestination.launch("8CBdroid-FT8.wav") },
             )
@@ -434,6 +439,8 @@ fun EightCbApp(
     onMeasureLatency: () -> Unit = {},
     onSlotPeriod: (net.vash.ft8cbdroid.core.audio.SlotPeriod) -> Unit = {},
     onQueueSlot: () -> Unit = {},
+    ptt: PttPhase = PttPhase.IDLE,
+    onQueuePtt: (RadioSnapshot) -> Unit = {},
     onResumeReceive: (Boolean) -> Unit = {},
 ) {
     var destination by rememberSaveable { mutableStateOf(AppDestination.OPERATE) }
@@ -452,7 +459,20 @@ fun EightCbApp(
         Scaffold(
             modifier = Modifier.imePadding(),
             topBar = {
-                if (receiveSession.active || receiveSession.error != null || manual.hasTxOperation) Surface {
+                if (ptt != PttPhase.IDLE) Surface {
+                    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        val warning = ptt == PttPhase.UNCERTAIN || ptt == PttPhase.RELEASING
+                        Text(when (ptt) {
+                            PttPhase.UNCERTAIN -> "PTT release unconfirmed. Stop TX on the radio. Reopen USB / CAT and read RX on the same model."
+                            PttPhase.RELEASING -> "Releasing PTT. Stop TX on the radio if RX does not return."
+                            PttPhase.ACTIVE -> "CAT PTT active"
+                            PttPhase.KEYING -> "Checking CAT PTT…"
+                            else -> "CAT slot queued"
+                        }, Modifier.weight(1f), color = if (warning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                        if (!warning) TextButton(onClick = onStopPreview) { Text("Stop TX") }
+                    }
+                } else if (receiveSession.active || receiveSession.error != null || manual.hasTxOperation) Surface {
                     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Text(receiveSession.error ?: operatingSummary(manual, receiveSession),
                             modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
@@ -508,7 +528,7 @@ fun EightCbApp(
                             AppDestination.LAN -> LanPanel(lan.copy(busy = lan.busy || !profiles.ready), onLanPortChange, onLanAddressChange,
                                 onStartLan, onStopLan, onReplayLan, onClearLan)
                             AppDestination.USB -> {
-                                UsbPanel(usb, profiles, serial, onRefreshUsb, onUsbPermission, onCancelPermission, onOpenPort, onClosePort, onReadRadio, onChangeRadio)
+                                UsbPanel(usb, profiles, serial, onRefreshUsb, onUsbPermission, onCancelPermission, onOpenPort, onClosePort, onReadRadio, onChangeRadio, ptt)
                                 OutlinedButton(onClick = { navigate(AppDestination.PROFILES) }) { Text("Edit operating profiles") }
                                 HamlibPanel(hamlib, onLoadHamlib, onHamlibQuery, onHamlibSelect, onHamlibDummy, onCancelHamlib,
                                     profiles.draft?.value?.name?.takeIf { profiles.canEdit && !profiles.dirty &&
@@ -531,7 +551,13 @@ fun EightCbApp(
                                 MessagePreviewPanel(hashes, onSimulateReceive, onCommitHashes, onResetHashes,
                                 waveform, onWaveformInput, onWaveformFrequency, onWaveformLevel, onWaveformConsent,
                                 onGenerateWaveform, onCancelWaveform, onSaveWaveform,
-                                onPreviewOutput, onPreviewGain, onPreviewRamp, onPlayPreview, onStopPreview, onMeasureLatency, onSlotPeriod, onQueueSlot, onResumeReceive)
+                                onPreviewOutput, onPreviewGain, onPreviewRamp, onPlayPreview, onStopPreview, onMeasureLatency, onSlotPeriod, onQueueSlot, onResumeReceive) {
+                                    val model = profiles.applied?.radio
+                                    val before = serial.snapshot
+                                    if (ptt == PttPhase.IDLE && model != null && before != null && before.canKey(model.id)) {
+                                        CatSlotButton(model.label, before, waveform.canPlay && waveform.latency != null, onQueuePtt)
+                                    }
+                                }
                             }
                             AppDestination.RECORDINGS -> RecordedSlotPanel(recording, onRecordedUtc, onRecordedProfile,
                                 onImportRecording, onCancelRecording, onClearRecording)

@@ -54,7 +54,34 @@ fields to match the expected state after the change. A mismatch shows the
 actual values and requires another explicit read. A timeout, unplug or
 cancellation can leave an applied change unconfirmed. Check the radio
 before reopening. The app never retries or rolls back a write automatically.
-No CAT result enables transmission.
+No status read or setting change starts a transmission.
+
+## One-slot PTT
+
+**Experimental · hardware unverified.** Only the eight Yaesu NewCAT models
+in the [status table](HAMLIB.md#experimental-status-reads) offer this action.
+A disconnected cable, stalled driver or stopped Android process can prevent
+release. Keep the radio within reach and check its own TX indication.
+
+1. Open the applied model and read RX on 27265000 or 27045000 Hz in USB.
+   Check the actual dial, audio input, VFO and radio settings. Do not use split.
+2. In **Settings → Message tools**, prepare [one timed slot](UTC_AUDIO_SCHEDULING.md)
+   with a synchronized clock, generated message, phone speaker and measured latency.
+3. Choose **Queue with CAT PTT…**, review the model and dial and confirm
+   **Transmit one slot**. Stay on the page. Ordinary preview, calibration,
+   **Queue one UTC slot**, Operate and AutoSeq never send PTT commands.
+4. Use **Stop TX** to cancel. A change to the session, leaving the page or
+   a playback error also cancels. No slot repeats. Read status before another attempt.
+5. If RX is unconfirmed, stop transmission at the radio immediately. Check
+   the connection, reopen the same model and explicitly read RX to clear
+   the warning. No automatic reconnect or rearm occurs.
+
+The controller rechecks identity, frequency, mode and RX near the slot.
+It targets key-on 600 ms before the scheduled player command and requires
+a positive TX status with at least 100 ms left. It sends OFF after playback
+plus a 100 ms tail, or immediately on cancellation. A 17-second watchdog
+bounds the intended key interval independently of audio completion. Release
+is best effort and requires an RX reply. A CAT response cannot verify RF.
 
 ## Discovery and permission
 
@@ -133,7 +160,9 @@ With the matching debug and test APKs installed, run the isolated Android check.
 It scans the actual inventory, stages FT-710 without saving and exercises
 a simulated two-port adapter with loopback sockets. It verifies fragmented
 JNI status reads, dial and mode changes, mismatch recovery, TX rejection, busy retry, close, detach during a read and wrong identity.
-It never requests real USB access or opens a physical interface.
+It also exercises the PTT confirmation dialog, a low-level 15-second phone
+speaker slot using fixture time, Stop, unconfirmed release and explicit RX
+recovery. It never requests real USB access or opens a physical interface.
 
 ```sh
 timeout 120 adb shell am instrument -w -e scenario usb-serial -e preview_run local \
