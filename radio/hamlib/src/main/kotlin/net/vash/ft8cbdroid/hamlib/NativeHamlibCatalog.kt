@@ -33,4 +33,14 @@ internal object NativeHamlib {
     external fun version(): String
     external fun models(): Array<RadioModel>
     external fun dummy(): LongArray
+    external fun snapshot(model: Int, wire: RadioExchange): RadioSnapshot
+}
+
+/** Called on the serial owner's I/O worker under its transaction lock. */
+object NativeRadioReader : RadioReader {
+    override fun read(model: net.vash.ft8cbdroid.core.profile.HamlibModelRef, wire: RadioExchange): RadioSnapshot {
+        NativeHamlib.loadLibrary()
+        require(model.version == NativeHamlib.version()) { "Hamlib version changed" }
+        return NativeHamlib.snapshot(model.id, wire)
+    }
 }

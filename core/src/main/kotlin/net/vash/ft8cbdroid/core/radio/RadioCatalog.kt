@@ -12,6 +12,7 @@ data class RadioModel(
     val readsFrequency: Boolean,
     val readsMode: Boolean,
     val readsPtt: Boolean,
+    val snapshotSupported: Boolean = false,
 ) {
     init { require(id > 0); require(manufacturer.isNotBlank()); require(name.isNotBlank()) }
     val isDummy: Boolean get() = id == 1

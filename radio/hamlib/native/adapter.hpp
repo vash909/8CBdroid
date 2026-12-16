@@ -14,3 +14,14 @@ std::string version();
 std::vector<Model> catalog();
 Dummy check_dummy();
 }
+
+namespace cbcat {
+// Synchronous, thread-confined callback. A new session is created for each snapshot.
+struct Exchange {
+    virtual std::string query(const std::string& command) = 0;
+    virtual ~Exchange() = default;
+};
+struct Snapshot { int64_t hz; std::string mode; bool transmitting; };
+bool supports_snapshot(int model);
+Snapshot read_radio(int model, Exchange& wire);
+}

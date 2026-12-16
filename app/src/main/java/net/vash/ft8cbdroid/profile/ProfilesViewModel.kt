@@ -121,6 +121,16 @@ class ProfilesViewModel(private val repository: ProfileRepository, private val r
         if (!state.value.canEdit) return
         work("Could not load Hamlib models. Retry Load radio models.") { state.value = state.value.copy(catalog = radioCatalog.load()) }
     }
+    /** Stage the explicit catalog choice for review. Never save or connect from a catalog tap. */
+    fun stageUsbModel(catalog: RadioCatalogSnapshot, id: Int) {
+        val ui = state.value
+        val draft = ui.draft ?: return
+        if (!ui.canEdit || ui.dirty || catalog.models.none { it.id == id && it.snapshotSupported }) return
+        state.value = ui.copy(catalog = catalog, query = id.toString(),
+            draft = draft.copy(value = draft.value.copy(mode = ConnectionMode.USB_CAT)))
+        chooseModel(id)
+    }
+
     fun chooseModel(id: Int) {
         if (!state.value.canEdit) return
         val catalog = state.value.catalog ?: return

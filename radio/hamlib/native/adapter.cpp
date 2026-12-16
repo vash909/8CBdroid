@@ -72,3 +72,12 @@ Dummy check_dummy() {
     return {static_cast<int64_t>(frequency), true, true};
 }
 }
+
+namespace cbcat {
+Snapshot read_locked(int model, Exchange& wire);
+Snapshot read_radio(int model, Exchange& wire) {
+    std::lock_guard<std::mutex> lock(gate);
+    initialize();
+    return read_locked(model, wire);
+}
+}

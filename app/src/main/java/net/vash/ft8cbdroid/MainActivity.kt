@@ -246,6 +246,8 @@ class MainActivity : ComponentActivity() {
                 usb = usb,
                 serial = serial,
                 onOpenPort = usbViewModel::open,
+                onReadRadio = usbViewModel::readStatus,
+                onUseRadio = { id -> hamlib.catalog?.let { profilesViewModel.stageUsbModel(it, id) } },
                 onClosePort = usbViewModel::closePort,
                 onCancelPermission = usbViewModel::cancelPermission,
                 hamlib = hamlib,
@@ -364,6 +366,8 @@ fun EightCbApp(
     usb: UsbInventoryState = UsbInventoryState(),
     serial: PortState = PortState(),
     onOpenPort: (UsbRadioConfig) -> Unit = {},
+    onReadRadio: () -> Unit = {},
+    onUseRadio: (Int) -> Unit = {},
     onClosePort: () -> Unit = {},
     onCancelPermission: () -> Unit = {},
     hamlib: HamlibUiState = HamlibUiState(),
@@ -500,8 +504,14 @@ fun EightCbApp(
                             AppDestination.LAN -> LanPanel(lan.copy(busy = lan.busy || !profiles.ready), onLanPortChange, onLanAddressChange,
                                 onStartLan, onStopLan, onReplayLan, onClearLan)
                             AppDestination.USB -> {
-                                HamlibPanel(hamlib, onLoadHamlib, onHamlibQuery, onHamlibSelect, onHamlibDummy, onCancelHamlib)
-                                UsbPanel(usb, profiles, serial, onRefreshUsb, onUsbPermission, onCancelPermission, onOpenPort, onClosePort)
+                                UsbPanel(usb, profiles, serial, onRefreshUsb, onUsbPermission, onCancelPermission, onOpenPort, onClosePort, onReadRadio)
+                                OutlinedButton(onClick = { navigate(AppDestination.PROFILES) }) { Text("Edit operating profiles") }
+                                HamlibPanel(hamlib, onLoadHamlib, onHamlibQuery, onHamlibSelect, onHamlibDummy, onCancelHamlib,
+                                    profiles.draft?.value?.name?.takeIf { profiles.canEdit && !profiles.dirty &&
+                                        serial.phase == net.vash.ft8cbdroid.usb.PortPhase.CLOSED }) { id ->
+                                    onUseRadio(id)
+                                    navigate(AppDestination.PROFILES)
+                                }
                             }
                             AppDestination.CAPTURE -> {
                                 CapturePanel(if (profiles.ready) capture else capture.copy(selectedId = null), onSelectInput, onStartCapture, onStopCapture, onSaveCapture,

@@ -11,7 +11,7 @@ and historical observations. It is not release qualification.
 | Station settings | Persistent callsign and locator, explicit save/read errors. | JVM persistence tests and phone reopening. Operating profiles and NTP/GPS preferences have separate persistence coverage. |
 | Chat | Explicit TLS connection to Azzurra and a fixed public channel with station-derived nicknames. | JVM tests cover identity, framing, rejection, loopback and session isolation. See [Chat checks](#chat-checks). |
 | LAN | Heartbeat/status, live/replayed decodes, bounded history and explicit Replay/Clear. | Wire/loopback/ViewModel tests and accepted LAN changes. [Desktop log review](WSJT_CB_INTEGRATION.md#review-desktop-contacts) uses a scripted UDP sender. Remote TX remains unavailable. |
-| [USB serial](USB_CAT.md) | Explicit permission, device/port selection, profile settings, open and close. | JVM tests and an Android loopback scenario cover simulated failures and recovery. Physical OTG and radio interoperability remain unverified. |
+| [USB serial](USB_CAT.md) | Explicit permission, device/port selection, profile settings, open, on-demand Hamlib status and close. | Host transcripts cover 17 backends. JVM checks and Android loopback exercise errors and recovery. Physical OTG and radio interoperability remain unverified. |
 | CB codec and hash sessions | Stateless packing/unpacking plus isolated, bounded RX hash learning with explicit ambiguity. | Desktop-derived JVM/phone fixtures. Full decoder plausibility and QSO admission are separate concerns. |
 | Generated audio file | Message-to-PCM and Android WAV export. | Independent channel fixtures and A51 generation/export; speaker playback and scheduling are qualified separately below. |
 | Speaker preview | Explicit phone-speaker playback, gain/ramps, focus and cancellation. | R14 A51/Android 13 checks: two complete slots, physical PC-microphone recordings decoded by the pinned desktop known-time/frequency adapter, plus UI/lifecycle checks. Bench only. |
@@ -26,7 +26,7 @@ and historical observations. It is not release qualification.
 | Session diagnostics | Explicit bounded private reports, atomic checkpoints, export and deletion. | UI/file/recovery checks and 15-minute actual RX on A51/S25 FE; see current qualification below. |
 | Local QSO log | Durable completion candidates, reviewed/manual/imported contacts, edit/search and Worked history. | Domain/ViewModel tests and [real SQLite/acoustic/UI reproduction](LOGBOOK.md#reproduce-checks); feature PR records the exact tested CI/device. No CAT readback or RF confirmation is inferred. |
 
-CAT/PTT and qualified USB audio remain unimplemented. The operating service owns
+CAT writes, PTT control and qualified USB audio remain unimplemented. The operating service owns
 explicitly started acoustic TX and AutoSeq across screens and background; see
 the continuous-session checks below and [PR #44](https://github.com/vash909/8CBdroid/pull/44)
 for finite device qualification. The local log records reviewed/operator contacts;
