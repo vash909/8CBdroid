@@ -34,7 +34,7 @@ CAT/PTT, qualified USB audio, and desktop LAN TX remain unavailable.
 | [Live local reception](LIVE_RECEIVE.md) | Automatically decode complete microphone slots, distinguish local/LAN results and reset bounded receive sessions. |
 | [Recorded slots](RECORDED_SLOTS.md) | Import WAVs, supply UTC and interpret DT, estimated SNR and message/hash flags. |
 | [Hamlib catalog and Dummy API](HAMLIB.md) | Source pin, Android native build, searchable model metadata and software-only checks; no hardware CAT. |
-| [USB discovery and CAT scope](USB_CAT.md) | Enumerate adapters and request access; distinguish this from a real CAT/audio connection. |
+| [USB serial and CAT scope](USB_CAT.md) | Request access and explicitly open a serial port with an applied profile. Hardware remains unverified. |
 
 ## Develop and verify
 

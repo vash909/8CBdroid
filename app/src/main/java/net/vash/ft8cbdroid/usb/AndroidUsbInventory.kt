@@ -26,6 +26,7 @@ class AndroidUsbInventory(context: Context) : UsbInventory {
     private var pendingDeviceId: Int? = null
     private var registered = false
     private var closed = false
+    var onDetach: ((String) -> Unit)? = null
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -46,6 +47,14 @@ class AndroidUsbInventory(context: Context) : UsbInventory {
                 cancelPending()
                 refresh()
             } else if (intent.action == UsbManager.ACTION_USB_DEVICE_ATTACHED || intent.action == UsbManager.ACTION_USB_DEVICE_DETACHED) {
+                if (intent.action == UsbManager.ACTION_USB_DEVICE_DETACHED) {
+                    @Suppress("DEPRECATION")
+                    val path = intent.getParcelableExtra<UsbDevice>(UsbManager.EXTRA_DEVICE)?.deviceName
+                    if (path != null) {
+                        if (path == state.value.pendingKey) cancelRequest()
+                        onDetach?.invoke(path)
+                    }
+                }
                 refresh()
             }
         }
@@ -71,6 +80,7 @@ class AndroidUsbInventory(context: Context) : UsbInventory {
     override fun refresh() {
         if (closed) return
         try {
+            check(registered)
             val devices = if (state.value.hostAvailable) manager!!.deviceList.values else emptyList()
             val prober = UsbSerialProber.getDefaultProber()
             session.replaceDevices(devices.sortedBy { it.deviceName }.map { device ->
@@ -114,6 +124,11 @@ class AndroidUsbInventory(context: Context) : UsbInventory {
         }
     }
 
+    override fun cancelRequest() {
+        cancelPending()
+        session.cancelRequest()
+    }
+
     private fun cancelPending() {
         pending?.cancel()
         pending = null
@@ -124,6 +139,7 @@ class AndroidUsbInventory(context: Context) : UsbInventory {
     override fun close() {
         if (closed) return
         closed = true
+        onDetach = null
         cancelPending()
         if (registered) app.unregisterReceiver(receiver)
         registered = false

@@ -7,6 +7,17 @@ class UsbInventorySessionTest {
     private fun device(key: String = "/dev/bus/usb/001/002", id: Int = 2) =
         UsbDeviceInfo(key, id, 0x0403, 0x6001, "FtdiSerialDriver", 1)
 
+    @Test fun cancellationIgnoresLateGrantAndAllowsRetry() {
+        val session = UsbInventorySession(true)
+        val device = device()
+        session.replaceDevices(listOf(device))
+        assertTrue(session.beginRequest(device.key))
+        session.cancelRequest()
+        session.completeRequest(device.key, true)
+        assertEquals(UsbAccess.NOT_REQUESTED, session.state.value.devices.single().access)
+        assertTrue(session.beginRequest(device.key))
+    }
+
     @Test fun startsUnscannedAndHandlesNoHardware() {
         val session = UsbInventorySession(true)
         assertFalse(session.state.value.scanned)

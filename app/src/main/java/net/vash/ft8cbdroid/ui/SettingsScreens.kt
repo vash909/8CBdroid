@@ -24,7 +24,7 @@ fun SettingsMenu(onOpen: (AppDestination) -> Unit) {
     SettingsLink("Audio & source", "Phone microphone, USB input or WSJT-CB LAN", { onOpen(AppDestination.AUDIO) })
     SettingsLink("Time synchronization", "Regional / custom NTP servers and GPS", { onOpen(AppDestination.TIME) })
     SettingsLink("WSJT-CB LAN", "Desktop address, UDP port and connection", { onOpen(AppDestination.LAN) })
-    SettingsLink("USB / CAT", "Discover adapters and manage permissions", { onOpen(AppDestination.USB) })
+    SettingsLink("USB / CAT", "Find devices and open a serial port", { onOpen(AppDestination.USB) })
     Spacer(Modifier.height(8.dp))
     Text("TOOLS & DIAGNOSTICS", style = MaterialTheme.typography.labelSmall, color = RadioColors.muted)
     SettingsLink("Session diagnostics", "Optional performance reports and local deletion", { onOpen(AppDestination.DIAGNOSTICS) })

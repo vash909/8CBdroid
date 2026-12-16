@@ -36,7 +36,6 @@ sealed interface BackendResult {
 }
 
 data class RadioCapabilities(val frequencyControl: Boolean, val ptt: Boolean)
-data class UsbRadioConfig(val vendorId: Int, val productId: Int, val baudRate: Int = 9_600)
 
 /** Hamlib/JNI and native Android CAT drivers implement this same boundary. */
 interface RadioController {

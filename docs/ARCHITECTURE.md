@@ -208,10 +208,12 @@ A pure JVM session tracks pending/granted/denied access per device. No device or
 serial port is opened when access is granted. Compose never owns receivers or
 USB handles; inventory receivers are released with their ViewModel.
 
-The selected transport direction follows FT8CN's Java USB-serial approach.
-`RadioController` currently has an unavailable implementation with no advertised
-capabilities. A real backend still needs the first radio/cable, manufacturer
-protocol, baud/port settings, bounded I/O, detach behavior and PTT release tests.
+The retained USB ViewModel owns an explicit port session. It watches the applied
+profile and inventory, cancels on detach or access loss, and waits for cleanup
+before accepting another open. `SerialRadioController` serializes bounded byte
+transfers and lifecycle operations on a worker dispatcher. `AndroidSerialConnector`
+rechecks device identity, port and permission, then applies the profile settings.
+No handles or Android device IDs are persisted. No CAT capability is advertised.
 The source-built Hamlib/JNI catalog is included, but is not connected to the
 Java USB transport. That bridge remains separate work behind `RadioController`;
 no physical CAT operation is enabled. CAT and USB audio are separate capabilities. See [USB scope and verification](USB_CAT.md).

@@ -102,6 +102,7 @@ class WaveformPhoneChecks : Instrumentation() {
     }
     override fun onCreate(arguments: Bundle?) { super.onCreate(arguments); chatFixture = arguments?.getString("chat_fixture"); radioInput = arguments?.getString("radio_input") == "true"; scenario = arguments?.getString("scenario"); previewRun = arguments?.getString("preview_run") ?: ""; ntpHost = arguments?.getString("ntp_host") ?: "time.cloudflare.com"; ntpPort = arguments?.getString("ntp_port")?.toInt() ?: 123; start() }
     override fun onStart() {
+        if (scenario == "usb-serial") { UsbSerialPhoneChecks(this, previewRun).run(); return }
         if (scenario in setOf("chat-ui", "chat-live", "chat-recovery")) {
             ChatPhoneChecks(this, previewRun, requireNotNull(scenario), chatFixture).run(); return
         }
