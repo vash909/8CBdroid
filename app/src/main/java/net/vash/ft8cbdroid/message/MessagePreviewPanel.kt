@@ -50,6 +50,7 @@ fun MessagePreviewPanel(
     onSlotPeriod: (net.vash.ft8cbdroid.core.audio.SlotPeriod) -> Unit = {},
     onQueueSlot: () -> Unit = {},
     onResumeReceive: (Boolean) -> Unit = {},
+    catControls: @Composable () -> Unit = {},
 ) {
     var text by rememberSaveable { mutableStateOf("CQ 1AT106") }
     var freeText by rememberSaveable { mutableStateOf(false) }
@@ -104,7 +105,7 @@ fun MessagePreviewPanel(
         WaveformPanel(waveform, (result as? PackResult.Encoded)?.contentChanged == true,
             result is PackResult.Encoded, onFrequency, onLevel, onAcceptChanges,
             { onGenerate(text, mode) }, onCancel, onSave,
-            onPreviewOutput, onPreviewGain, onPreviewRamp, onPlayPreview, onStopPreview, onMeasureLatency, onSlotPeriod, onQueueSlot, onResumeReceive)
+            onPreviewOutput, onPreviewGain, onPreviewRamp, onPlayPreview, onStopPreview, onMeasureLatency, onSlotPeriod, onQueueSlot, onResumeReceive, catControls)
         Text("Offline receive session", style = MaterialTheme.typography.titleLarge)
         Text("Simulate reception of the encoded payload. Editing or previewing a message does not teach this receiver.")
         Text("Local station: ${session.stationCall ?: "Not set"}")

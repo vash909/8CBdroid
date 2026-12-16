@@ -21,7 +21,7 @@ fun interface RadioExchange {
 
 /** One bounded exchange at a time, synchronously on the controller's I/O worker. */
 internal class FrameExchange(private val port: SerialPort, private val context: CoroutineContext,
-    private val now: () -> Long) : RadioExchange {
+    private val now: () -> Long, private val frameMillis: Int = 900) : RadioExchange {
     private val owner = Thread.currentThread()
     private val started = now()
     private var valid = true
@@ -36,7 +36,7 @@ internal class FrameExchange(private val port: SerialPort, private val context: 
         fun timeout(): Int {
             context.ensureActive()
             val time = now()
-            val left = minOf(4500 - (time - started) / 1_000_000, 900 - (time - begin) / 1_000_000)
+            val left = minOf(4500 - (time - started) / 1_000_000, frameMillis - (time - begin) / 1_000_000)
             if (left <= 0) throw SocketTimeoutException()
             return left.toInt()
         }

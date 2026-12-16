@@ -16,13 +16,13 @@ import net.vash.ft8cbdroid.profile.ProfilesUiState
 fun UsbPanel(state: UsbInventoryState, profiles: ProfilesUiState, serial: PortState,
     onRefresh: () -> Unit, onPermission: (String) -> Unit, onCancel: () -> Unit,
     onOpen: (UsbRadioConfig) -> Unit, onClose: () -> Unit, onRead: () -> Unit,
-    onChange: (RadioSnapshot, RadioChange) -> Unit) {
+    onChange: (RadioSnapshot, RadioChange) -> Unit, ptt: PttPhase = PttPhase.IDLE) {
     val idle = serial.phase == PortPhase.CLOSED
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("USB OTG / CAT", style = MaterialTheme.typography.titleMedium)
             Text("Experimental · hardware unverified", color = MaterialTheme.colorScheme.primary)
-            Text("Manual CAT only. No PTT control or USB audio.")
+            Text("Manual CAT and optional single-slot PTT. No USB audio.")
             val profile = profiles.applied?.takeIf { profiles.ready && it.mode == ConnectionMode.USB_CAT }
             if (profile == null) {
                 Text("Apply a USB CAT profile in Operating profiles to enable port selection.")
@@ -51,7 +51,13 @@ fun UsbPanel(state: UsbInventoryState, profiles: ProfilesUiState, serial: PortSt
                                 when {
                                     protocol == null -> Text("Status only for this model.")
                                     snapshot.transmitting -> Text("Radio in TX. Read again in RX to make changes.")
-                                    else -> TuningControls(protocol, snapshot, onChange)
+                                    ptt != PttPhase.IDLE -> Text("CAT controls locked until PTT recovery.")
+                                    else -> {
+                                        TuningControls(protocol, snapshot, onChange)
+                                        if (protocol == TuningProtocol.NEWCAT)
+                                            Text("For one CAT PTT slot, read RX in USB on an FT8 preset, then open Message tools.")
+                                        else Text("PTT unavailable for this model.")
+                                    }
                                 }
                             }
                         }

@@ -9,6 +9,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.channels.Channel
 import net.vash.ft8cbdroid.core.radio.*
+import net.vash.ft8cbdroid.core.audio.SchedulingException
 import net.vash.ft8cbdroid.core.profile.HamlibModelRef
 import net.vash.ft8cbdroid.hamlib.NativeRadioReader
 import net.vash.ft8cbdroid.core.*
@@ -39,6 +40,47 @@ class UsbViewModel(private val inventory: UsbInventory, private val radio: Radio
     val serial = port.asStateFlow()
     private var session: Job? = null
 
+    private val keying = MutableStateFlow(PttPhase.IDLE)
+    val ptt = keying.asStateFlow()
+    private var pttJob: Job? = null
+    private var recoveryModel: HamlibModelRef? = null
+
+    /** Bind the explicit queue action to this session and this exact read. */
+    fun scheduledPtt(before: RadioSnapshot): ScheduledPtt {
+        val owner = session
+        val applied = profiles.value
+        return ScheduledPtt { plan, clock, playback ->
+            refresh()
+            val selected = applied.applied?.radio
+            val current = port.value
+            val config = current.config
+            val devices = uiState.value
+            if (owner == null || !owner.isActive || session !== owner || selected == null ||
+                profiles.value.revision != applied.revision || profiles.value.applied != applied.applied ||
+                !profiles.value.supportsStatus() || !before.canKey(selected.id) ||
+                current.phase != PortPhase.OPEN || current.snapshot !== before || current.reading ||
+                config == null || devices.error != null || !devices.hostAvailable || devices.pendingKey != null ||
+                devices.devices.none { it.endpoint(config.port, applied) == config } ||
+                pttJob != null || keying.value != PttPhase.IDLE)
+                throw SchedulingException("CAT session changed. Read the radio again before queueing PTT.")
+            pttJob = currentCoroutineContext().job
+            port.value = current.copy(snapshot = null, notice = null)
+            keying.value = PttPhase.WAITING
+            try {
+                radio.scheduledPtt(selected, before) { keying.value = it }.play(plan, clock, playback)
+                port.value = port.value.copy(notice = "PTT released. Read status before another CAT slot.")
+            } catch (e: Exception) {
+                if (session === owner) stop("CAT slot ended. Reopen and read the radio before another attempt.", cancelSlot = false)
+                if (e is CancellationException || e is SchedulingException) throw e
+                throw SchedulingException("CAT slot failed. Check the radio, reopen the port and read status.")
+            } finally {
+                pttJob = null
+                if (keying.value == PttPhase.UNCERTAIN) recoveryModel = selected
+                else keying.value = PttPhase.IDLE
+            }
+        }
+    }
+
     private data class Request(val before: RadioSnapshot? = null, val change: RadioChange? = null)
     private var requests: Channel<Request>? = null
 
@@ -46,13 +88,13 @@ class UsbViewModel(private val inventory: UsbInventory, private val radio: Radio
 
     fun change(before: RadioSnapshot, change: RadioChange) {
         val model = profiles.value.applied?.radio ?: return
-        if (before !== port.value.snapshot || TuningProtocol.forModel(model.id)?.permits(change, before) != true) return
+        if (recoveryModel != null || before !== port.value.snapshot || TuningProtocol.forModel(model.id)?.permits(change, before) != true) return
         submit(Request(before, change))
     }
 
     private fun submit(request: Request) {
         val current = port.value
-        if (current.phase != PortPhase.OPEN || current.reading || !profiles.value.supportsStatus()) return
+        if (pttJob != null || current.phase != PortPhase.OPEN || current.reading || !profiles.value.supportsStatus()) return
         port.value = current.copy(reading = true, snapshot = null, notice = null, changing = request.change != null)
         requests?.trySend(request)
     }
@@ -134,6 +176,10 @@ class UsbViewModel(private val inventory: UsbInventory, private val radio: Radio
                                 }
                                 ensureActive()
                                 if (!valid()) break
+                                if (recoveryModel == selected && request.change == null && result.snapshot?.transmitting == false) {
+                                    recoveryModel = null
+                                    keying.value = PttPhase.IDLE
+                                }
                                 port.value = result
                             }
                         }
@@ -160,13 +206,15 @@ class UsbViewModel(private val inventory: UsbInventory, private val radio: Radio
 
     fun closePort() = stop("Serial session stopped.")
 
-    private fun stop(reason: String) {
+    private fun stop(reason: String, cancelSlot: Boolean = true) {
         val active = session ?: return
         port.value = port.value.copy(phase = PortPhase.CLOSING, notice = reason)
+        if (cancelSlot) pttJob?.cancel()
         active.cancel()
     }
 
     override fun onCleared() {
+        pttJob?.cancel()
         session?.cancel()
         inventory.close()
     }

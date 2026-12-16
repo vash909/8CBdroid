@@ -42,7 +42,7 @@ interface RadioController {
     suspend fun connect(config: UsbRadioConfig): BackendResult
     suspend fun readStatus(model: HamlibModelRef): RadioSnapshot
     suspend fun change(model: HamlibModelRef, before: RadioSnapshot, change: RadioChange): RadioReadback
-    suspend fun setPtt(enabled: Boolean): BackendResult
+    fun scheduledPtt(model: HamlibModelRef, before: RadioSnapshot, phase: (PttPhase) -> Unit): ScheduledPtt
     suspend fun disconnect()
 }
 

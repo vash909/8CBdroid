@@ -35,7 +35,21 @@ class SerialRadioController(
 ) : RadioController {
     private val lock = Mutex()
     private var port: SerialPort? = null
-    override suspend fun setPtt(enabled: Boolean) = BackendResult.Unavailable("PTT is unavailable.")
+
+    override fun scheduledPtt(model: HamlibModelRef, before: RadioSnapshot, phase: (PttPhase) -> Unit) =
+        ScheduledPtt { plan, clock, playback ->
+            require(before.canKey(model.id))
+            transfer(4500) { active ->
+                NewCatPtt(active, nanoTime, phase).play(plan, clock, preflight = {
+                    val exchange = FrameExchange(active, currentCoroutineContext(), nanoTime)
+                    try {
+                        check(requireNotNull(reader).read(model, exchange) == before) { "Radio changed" }
+                    } finally {
+                        exchange.invalidate()
+                    }
+                }, playback)
+            }
+        }
 
     override suspend fun connect(config: UsbRadioConfig): BackendResult = lock.withLock {
         if (port != null) return@withLock BackendResult.Unavailable("Close the current serial port first.")

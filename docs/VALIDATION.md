@@ -26,7 +26,8 @@ and historical observations. It is not release qualification.
 | Session diagnostics | Explicit bounded private reports, atomic checkpoints, export and deletion. | UI/file/recovery checks and 15-minute actual RX on A51/S25 FE; see current qualification below. |
 | Local QSO log | Durable completion candidates, reviewed/manual/imported contacts, edit/search and Worked history. | Domain/ViewModel tests and [real SQLite/acoustic/UI reproduction](LOGBOOK.md#reproduce-checks); feature PR records the exact tested CI/device. No CAT readback or RF confirmation is inferred. |
 
-PTT control and qualified USB audio remain unimplemented. The operating service owns
+Single-slot CAT PTT uses virtual-clock tests, simulated serial responses
+and an Android speaker scenario. Actual radio PTT and USB audio remain unqualified. The operating service owns
 explicitly started acoustic TX and AutoSeq across screens and background; see
 the continuous-session checks below and [PR #44](https://github.com/vash909/8CBdroid/pull/44)
 for finite device qualification. The local log records reviewed/operator contacts;

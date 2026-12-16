@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.vash.ft8cbdroid.core.audio.*
+import net.vash.ft8cbdroid.core.radio.ScheduledPtt
 import net.vash.ft8cbdroid.core.time.ReceiveClock
 import net.vash.ft8cbdroid.core.Ft8PcmSlot
 import net.vash.ft8cbdroid.audio.AndroidAudioPreview
@@ -128,7 +129,9 @@ class WaveformViewModel(
             state.value = state.value.copy(latency = result, notice = "Speaker latency measured. Synchronize time, then queue one slot explicitly.")
         }
     }
-    fun queueSlot() {
+    fun queueSlot() = queueSlot(null)
+
+    fun queueSlot(ptt: ScheduledPtt?) {
         val player = preview as? ScheduledAudioPreview ?: return
         val timingClock = clock ?: return
         if (!state.value.canPlay) return
@@ -140,10 +143,14 @@ class WaveformViewModel(
         catch (error: SchedulingException) { state.value = state.value.copy(error = error.message); return }
         state.value = state.value.copy(queuedUtcMillis = plan.utcMillis)
         runOutput("Waiting for the queued UTC slot…") { ticket ->
-            player.playScheduled(slot, id, settings, plan, timingClock) { report ->
-                state.update { if (ticket == playbackVersion && it.isPlaying) it.copy(playback = report,
-                    operation = "Playing the queued UTC slot…") else it }
+            val play: suspend () -> Unit = {
+                player.playScheduled(slot, id, settings, plan, timingClock) { report ->
+                    state.update { if (ticket == playbackVersion && it.isPlaying) it.copy(playback = report,
+                        operation = "Playing the queued UTC slot…") else it }
+                }
             }
+            if (ptt == null) play() else ptt.play(plan, timingClock, play)
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
             state.value = state.value.copy(notice = "Scheduled bench slot completed. No next slot is armed.")
         }
     }

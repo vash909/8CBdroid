@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import net.vash.ft8cbdroid.core.radio.RadioSnapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -34,10 +37,11 @@ fun WaveformPanel(
     onSlotPeriod: (net.vash.ft8cbdroid.core.audio.SlotPeriod) -> Unit = {},
     onQueueSlot: () -> Unit = {},
     onResumeReceive: (Boolean) -> Unit = {},
+    catControls: @Composable () -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Offline waveform", style = MaterialTheme.typography.titleLarge)
-        Text("Generate a WAV for inspection and desktop decoding. Generating does not play audio. Use the explicit speaker preview below; live radio TX is unavailable.")
+        Text("Generate a WAV for inspection and desktop decoding. Generating does not play audio. Use the explicit speaker preview below; only the separate CAT action can key a radio.")
         OutlinedTextField(value = state.frequency, onValueChange = onFrequency,
             label = { Text("Base audio frequency (Hz)") }, supportingText = { Text("200–2900 Hz; first FT8 tone") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true,
@@ -95,7 +99,7 @@ fun WaveformPanel(
         state.playback?.let { Text("${it.output} • client ${it.clientRateHz} Hz mono • ${it.playedFrames}/${180_000} frames played") }
         HorizontalDivider()
         Text("One UTC slot · bench only", style = MaterialTheme.typography.titleMedium)
-        Text("Synchronize with NTP or GPS in Time synchronization. Measure speaker latency, choose even (00/30) or odd (15/45), then queue one slot. The first tone targets slot +0.5 s; PCM starts 0.3 s before the boundary; no PTT or automatic repetition.")
+        Text("Synchronize with NTP or GPS in Time synchronization. Measure speaker latency, choose even (00/30) or odd (15/45), then queue one slot. The first tone targets slot +0.5 s; PCM starts 0.3 s before the boundary; the normal queue never keys a radio or repeats.")
         OutlinedButton(onClick = onMeasureLatency, enabled = state.outputId != null && !state.isPlaying && !state.isGenerating && !state.isSaving && !state.isChoosingDestination) { Text("Measure speaker latency") }
         state.latency?.let { Text(String.format(Locale.ROOT, "Measured output latency: %.1f ms • spread %.1f ms • valid for 20 minutes on this output", it.nanos/1e6, it.spreadNanos/1e6)) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -104,10 +108,29 @@ fun WaveformPanel(
             }
         }
         Button(onClick = onQueueSlot, enabled = state.canPlay && state.latency != null) { Text("Queue one UTC slot") }
+        catControls()
         state.queuedUtcMillis?.let { Text("Queued slot UTC: ${java.time.Instant.ofEpochMilli(it)} • edit, Stop or leaving this page cancels it") }
         state.playback?.firstFrameErrorMillis?.let { Text(String.format(Locale.ROOT, "Measured first-frame error: %+.1f ms", it)) }
         Text("Android may resample in its output mixer. USB output, VOX and live TX are not implemented.", style = MaterialTheme.typography.bodySmall)
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         state.notice?.let { Text(it) }
     }
+}
+
+@Composable
+fun CatSlotButton(model: String, before: RadioSnapshot, enabled: Boolean, queue: (RadioSnapshot) -> Unit) {
+    val confirming = remember(model, before, enabled) { mutableStateOf(false) }
+    Text("Experimental · hardware unverified · $model · ${before.frequencyHz} Hz USB")
+    OutlinedButton(onClick = { confirming.value = true }, enabled = enabled) {
+        Text("Queue with CAT PTT…")
+    }
+    if (confirming.value) AlertDialog(
+        onDismissRequest = { confirming.value = false },
+        title = { Text("Key $model for one slot?") },
+        text = { Text("This can transmit at ${before.frequencyHz} Hz USB using phone speaker audio. Check the radio and be ready to stop TX manually if the cable disconnects.") },
+        confirmButton = {
+            Button(onClick = { confirming.value = false; queue(before) }) { Text("Transmit one slot") }
+        },
+        dismissButton = { TextButton(onClick = { confirming.value = false }) { Text("Cancel") } },
+    )
 }
