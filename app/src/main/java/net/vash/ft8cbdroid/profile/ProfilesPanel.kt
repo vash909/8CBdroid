@@ -52,7 +52,7 @@ fun ProfilesPanel(state: ProfilesUiState, onEdit: (ProfileDraft) -> Unit, onSele
     if (p.mode == ConnectionMode.USB_CAT || p.radio != null) {
         Text(p.radio?.let { "${it.label} · #${it.id} · ${it.version}" } ?: "No radio model selected")
         val readable = state.catalog?.models?.any { it.id == p.radio?.id && it.snapshotSupported } == true
-        Text(if (readable) "Experimental read-only CAT. Check the serial settings, save and apply, then open a port in USB / CAT."
+        Text(if (readable) "Experimental CAT. Check the serial settings, save and apply, then open a port in USB / CAT."
             else "Serial setup only. Choose a model marked Read status for experimental CAT reads.",
             style = MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick = onLoadModels, enabled = enabled) { Text("Load radio models") }

@@ -33,8 +33,6 @@ class SerialRadioControllerTest {
         val radio = SerialRadioController({ assertEquals(config, it); port }, Dispatchers.Unconfined) { port.now }
         assertEquals(BackendResult.Success, radio.connect(config))
         assertTrue(radio.connect(config) is BackendResult.Unavailable)
-        assertEquals(RadioCapabilities(false, false), radio.capabilities)
-        assertTrue(radio.setFrequency(1) is BackendResult.Unavailable)
         assertTrue(radio.setPtt(true) is BackendResult.Unavailable)
         assertEquals("ABCD", radio.readExactly(4, 10).decodeToString())
         assertEquals(listOf(10, 7, 4), port.budgets)

@@ -7,19 +7,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 import net.vash.ft8cbdroid.core.ConnectionMode
+import net.vash.ft8cbdroid.core.WsjtCbFt8Profile
+import net.vash.ft8cbdroid.core.radio.*
 import net.vash.ft8cbdroid.core.UsbRadioConfig
 import net.vash.ft8cbdroid.profile.ProfilesUiState
 
 @Composable
 fun UsbPanel(state: UsbInventoryState, profiles: ProfilesUiState, serial: PortState,
     onRefresh: () -> Unit, onPermission: (String) -> Unit, onCancel: () -> Unit,
-    onOpen: (UsbRadioConfig) -> Unit, onClose: () -> Unit, onRead: () -> Unit) {
+    onOpen: (UsbRadioConfig) -> Unit, onClose: () -> Unit, onRead: () -> Unit,
+    onChange: (RadioSnapshot, RadioChange) -> Unit) {
     val idle = serial.phase == PortPhase.CLOSED
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("USB OTG / CAT", style = MaterialTheme.typography.titleMedium)
             Text("Experimental · hardware unverified", color = MaterialTheme.colorScheme.primary)
-            Text("Read-only CAT. No tuning, PTT control or USB audio.")
+            Text("Manual CAT only. No PTT control or USB audio.")
             val profile = profiles.applied?.takeIf { profiles.ready && it.mode == ConnectionMode.USB_CAT }
             if (profile == null) {
                 Text("Apply a USB CAT profile in Operating profiles to enable port selection.")
@@ -39,11 +42,17 @@ fun UsbPanel(state: UsbInventoryState, profiles: ProfilesUiState, serial: PortSt
                         Text("Serial port open · radio unverified")
                         if (profiles.supportsStatus()) {
                             Button(onClick = onRead, enabled = !serial.reading) {
-                                Text(if (serial.reading) "Reading…" else "Read radio status")
+                                Text(if (serial.changing) "Verifying change…" else if (serial.reading) "Reading…" else "Read radio status")
                             }
-                            serial.snapshot?.let {
-                                Text("Last read · ${it.frequencyHz} Hz · ${it.mode} · ${if (it.transmitting) "TX" else "RX"}")
+                            serial.snapshot?.let { snapshot ->
+                                Text("Last read · ${snapshot.frequencyHz} Hz · ${snapshot.mode} · ${if (snapshot.transmitting) "TX" else "RX"}")
                                 Text("VFO A or selected CI-V VFO. This snapshot does not update automatically.")
+                                val protocol = profile?.radio?.let { TuningProtocol.forModel(it.id) }
+                                when {
+                                    protocol == null -> Text("Status only for this model.")
+                                    snapshot.transmitting -> Text("Radio in TX. Read again in RX to make changes.")
+                                    else -> TuningControls(protocol, snapshot, onChange)
+                                }
                             }
                         }
                         OutlinedButton(onClick = onClose) { Text(if (serial.reading) "Cancel and close" else "Close port") }
@@ -91,4 +100,26 @@ fun UsbPanel(state: UsbInventoryState, profiles: ProfilesUiState, serial: PortSt
                 style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+@Composable
+private fun TuningControls(protocol: TuningProtocol, snapshot: RadioSnapshot,
+    onChange: (RadioSnapshot, RadioChange) -> Unit) {
+    Text("Set radio dial · sends immediately", style = MaterialTheme.typography.titleSmall)
+    WsjtCbFt8Profile.workingFrequenciesHz.forEach { hz ->
+        val change = RadioChange.Dial(hz)
+        OutlinedButton(onClick = { onChange(snapshot, change) }, enabled = protocol.permits(change, snapshot)) {
+            Text("Set ${change.label}")
+        }
+    }
+    if (protocol.changesMode) {
+        Text("Sideband · clears data mode on CI-V")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RadioChange.Mode.entries.forEach { change ->
+                OutlinedButton(onClick = { onChange(snapshot, change) }, enabled = protocol.permits(change, snapshot)) {
+                    Text("Set ${change.label}")
+                }
+            }
+        }
+    } else Text("Mode control unavailable for this model.")
 }

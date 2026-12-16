@@ -61,6 +61,8 @@ import net.vash.ft8cbdroid.core.StationIdentity
 import net.vash.ft8cbdroid.usb.PortState
 import net.vash.ft8cbdroid.core.UsbRadioConfig
 import net.vash.ft8cbdroid.usb.UsbPanel
+import net.vash.ft8cbdroid.core.radio.RadioChange
+import net.vash.ft8cbdroid.core.radio.RadioSnapshot
 import net.vash.ft8cbdroid.usb.UsbInventoryState
 import net.vash.ft8cbdroid.usb.UsbViewModel
 import net.vash.ft8cbdroid.lan.LanPanel
@@ -247,6 +249,7 @@ class MainActivity : ComponentActivity() {
                 serial = serial,
                 onOpenPort = usbViewModel::open,
                 onReadRadio = usbViewModel::readStatus,
+                onChangeRadio = usbViewModel::change,
                 onUseRadio = { id -> hamlib.catalog?.let { profilesViewModel.stageUsbModel(it, id) } },
                 onClosePort = usbViewModel::closePort,
                 onCancelPermission = usbViewModel::cancelPermission,
@@ -367,6 +370,7 @@ fun EightCbApp(
     serial: PortState = PortState(),
     onOpenPort: (UsbRadioConfig) -> Unit = {},
     onReadRadio: () -> Unit = {},
+    onChangeRadio: (RadioSnapshot, RadioChange) -> Unit = { _, _ -> },
     onUseRadio: (Int) -> Unit = {},
     onClosePort: () -> Unit = {},
     onCancelPermission: () -> Unit = {},
@@ -504,7 +508,7 @@ fun EightCbApp(
                             AppDestination.LAN -> LanPanel(lan.copy(busy = lan.busy || !profiles.ready), onLanPortChange, onLanAddressChange,
                                 onStartLan, onStopLan, onReplayLan, onClearLan)
                             AppDestination.USB -> {
-                                UsbPanel(usb, profiles, serial, onRefreshUsb, onUsbPermission, onCancelPermission, onOpenPort, onClosePort, onReadRadio)
+                                UsbPanel(usb, profiles, serial, onRefreshUsb, onUsbPermission, onCancelPermission, onOpenPort, onClosePort, onReadRadio, onChangeRadio)
                                 OutlinedButton(onClick = { navigate(AppDestination.PROFILES) }) { Text("Edit operating profiles") }
                                 HamlibPanel(hamlib, onLoadHamlib, onHamlibQuery, onHamlibSelect, onHamlibDummy, onCancelHamlib,
                                     profiles.draft?.value?.name?.takeIf { profiles.canEdit && !profiles.dirty &&
