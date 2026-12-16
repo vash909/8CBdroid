@@ -1,7 +1,7 @@
 # USB serial transport
 
 **Experimental · hardware unverified**. Opening a port sends no CAT commands.
-Only **Read radio status** requests data. It does not route audio. Some drivers
+The port does not route audio. Some drivers
 or adapters can change control lines during initialization or flow control.
 Check the wiring before opening, especially where a line can activate PTT.
 
@@ -34,6 +34,28 @@ for the exact name (for example **FT-710**), choose the matching row and
 tap **Use FT-710 in …**. Verify the profile name, baud and framing before
 saving and applying. The app never derives a radio model from a USB chip.
 
+## Manual controls
+
+Use VFO A or the selected CI-V VFO in normal receive mode. Check the
+model and radio display before sending. After **Read radio status**, the
+available **Set** buttons send immediately. They change the radio dial
+or sideband independently of station settings, logged values and audio offsets.
+
+| Models in the [status table](HAMLIB.md#experimental-status-reads) | Dial in Hz | Sideband |
+| --- | --- | --- |
+| Yaesu NewCAT | 27265000 or 27045000 | USB or LSB |
+| Kenwood | 27265000 or 27045000 | Unavailable |
+| Icom except IC-9700 | 27265000 or 27045000 | USB or LSB, data mode off |
+| IC-9700 | Unavailable | Unavailable |
+
+Each tap first checks the dial, mode and RX/TX state again. If anything
+changed, no setting command is sent. A verified result requires all three
+fields to match the expected state after the change. A mismatch shows the
+actual values and requires another explicit read. A timeout, unplug or
+cancellation can leave an applied change unconfirmed. Check the radio
+before reopening. The app never retries or rolls back a write automatically.
+No CAT result enables transmission.
+
 ## Discovery and permission
 
 The **Settings → USB / CAT** page can enumerate attached USB devices, show VID/PID and device
@@ -63,7 +85,7 @@ included in APK assets and linked in [third-party notices](../THIRD_PARTY_NOTICE
 Descriptor discovery and permission handling use no native driver. A separate
 source-built Hamlib library now exposes a model catalog and software-only Dummy
 check; it does not consume these USB grants or open ports. See [the Hamlib guide](HAMLIB.md).
-The separate read-only bridge uses the Android-owned open port.
+The separate status bridge uses the Android-owned open port.
 [Operating profiles](OPERATING_PROFILES.md) can save a Hamlib model/version and
 serial preferences. Saving never binds an adapter or opens a port.
 The FT8 DSP library remains separate from CAT.
@@ -110,7 +132,7 @@ When a data/OTG adapter and serial interface are available:
 With the matching debug and test APKs installed, run the isolated Android check.
 It scans the actual inventory, stages FT-710 without saving and exercises
 a simulated two-port adapter with loopback sockets. It verifies fragmented
-JNI status reads, busy retry, close, detach during a read and wrong identity.
+JNI status reads, dial and mode changes, mismatch recovery, TX rejection, busy retry, close, detach during a read and wrong identity.
 It never requests real USB access or opens a physical interface.
 
 ```sh
@@ -133,6 +155,7 @@ No radio/OTG-cable combination is qualified. For hardware validation:
 
 - Compare a snapshot against the radio display and record mode, firmware,
   VFO, interface, settings and results without exposing serial numbers.
+- Check each supported preset and sideband against the display in RX. Restore the original settings manually.
 - Verify permission, connection, identity/frequency read, repeated reconnect and
   unplug with the documented phone/radio/cable. Keep CAT and USB audio separate.
 

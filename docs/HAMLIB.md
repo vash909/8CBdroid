@@ -1,4 +1,4 @@
-# Hamlib catalog, read-only CAT and native API
+# Hamlib catalog, CAT and native API
 
 **Settings → USB / CAT** includes an explicitly loaded model catalog and a
 software-only Dummy check. Neither connects to a physical radio. USB descriptor
@@ -37,6 +37,21 @@ per response and 4.5 seconds of transaction I/O. A five-second coroutine
 timeout cancels the request. Native calls and driver I/O finish cooperatively.
 Callbacks are synchronous and invalid after return. Recheck the adapter
 against any new Hamlib pin before changing the supported set.
+
+## Explicit changes
+
+The native bridge remains restricted to getters. The serial owner uses a
+separate typed encoder for one change between two Hamlib reads under one
+lock, with an 11-second overall timeout. No generic setter, initialization
+sequence or automatic retry runs. See [operator controls](USB_CAT.md#manual-controls).
+
+- NewCAT uses the validated FA response width and MD0 for the main receiver.
+- Kenwood uses 11 digits for FA. MD can target a different receiver, so
+  mode changes are unavailable.
+- CI-V uses commands 25 00 and 26 00 with the selected model's default
+  address. Sideband selection clears data mode and retains the reported
+  filter index. The controller requires a positive addressed acknowledgement
+  before readback. The IC-9700 has no 27 MHz dial preset and remains status-only.
 
 ## Available behavior
 
@@ -130,7 +145,7 @@ reopening through the real app UI. Evidence belongs in [validation](VALIDATION.m
 
 ## Remaining work
 
-Qualify [serial reads](USB_CAT.md) with physical cables and radios. Frequency
+Qualify [serial reads and changes](USB_CAT.md) with physical cables and radios. Frequency
 and mode changes, PTT control and USB audio are separate capabilities.
 
 Hamlib is LGPL-2.1-or-later, with bundled cJSON under MIT. Source pins, local

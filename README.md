@@ -20,11 +20,13 @@ status and decodes. In **Logbook**, select the connected desktop to
 Only an explicit confirmation saves a contact. Named operating profiles and optional private diagnostic
 reports are also available.
 
-**Experimental · hardware unverified**. [Read-only USB CAT](docs/USB_CAT.md)
+**Experimental · hardware unverified**. [USB CAT](docs/USB_CAT.md)
 can request frequency, mode and RX/TX status for 17 explicitly selected
 Hamlib models, including the Yaesu FT-710. Choose the exact model and check
 the serial settings. Never rely on USB adapter identification to select a radio.
-Tuning, PTT control, qualified USB audio and desktop LAN TX remain unavailable.
+After an RX reading, 16 models allow explicit FT8 dial presets and 12 also
+allow USB/LSB selection. Each change includes a fresh check and readback.
+PTT control, qualified USB audio and desktop LAN TX remain unavailable.
 Completed audio or a saved log entry does not independently confirm RF transmission.
 
 ## What works
@@ -33,7 +35,7 @@ Completed audio or a saved log entry does not independently confirm RF transmiss
 | --- | --- | --- |
 | **Operate** | Local or LAN activity, CB country labels, All/CQ/To-me/Worked filters, compact waterfall, RX-frequency highlights, peer/messages, hold-to-answer, manual one-slot sends and acoustic AutoSeq. | Holding a fresh local station starts Auto answer. Sending requires measured time, speaker calibration and active built-in FT8 RX. LAN remains read-only and carries no audio. |
 | **Logbook** | Durable pending reviews, saved/manual/imported FT8 contacts, edit/search, ADIF exchange and full saved/pending backup/restore. Accessible from Operate and Settings. | A completed local exchange needs operator review. Imports never overwrite existing entries; possible duplicates need explicit selection. |
-| **Settings** | Station, operating profiles, source/decoder selection, NTP/GPS, LAN, USB serial ports, CAT status and Hamlib diagnostics, microphone/message/WAV tools and session diagnostics. | USB serial is experimental. Physical radio control is unavailable. Recorded WAV import requires 15 seconds, mono PCM16, 12 kHz, at most 1 MiB. |
+| **Settings** | Station, operating profiles, source/decoder selection, NTP/GPS, LAN, USB serial ports, manual CAT controls and Hamlib diagnostics, microphone/message/WAV tools and session diagnostics. | USB serial is experimental. Physical radio control is unavailable. Recorded WAV import requires 15 seconds, mono PCM16, 12 kHz, at most 1 MiB. |
 | **Chat** | [Public operator chat](docs/INTERFACE.md#chat) in `#xzgroup` on Azzurra over TLS. | Accept the [rules](docs/CHAT_MODERATION.md) before connecting. Mute or block nicknames and review a user or message report before sending it by email. |
 
 ## Try the current app

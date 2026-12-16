@@ -120,7 +120,7 @@ class UsbSerialPhoneChecks(private val test: Instrumentation, private val run: S
                         MaterialTheme {
                             Column(Modifier.verticalScroll(rememberScrollState())) {
                                 UsbPanel(model.uiState.collectAsState().value, profiles.collectAsState().value, model.serial.collectAsState().value,
-                                    model::refresh, model::requestPermission, model::cancelPermission, model::open, model::closePort, model::readStatus)
+                                    model::refresh, model::requestPermission, model::cancelPermission, model::open, model::closePort, model::readStatus, model::change)
                             }
                         }
                     }
@@ -151,13 +151,40 @@ class UsbSerialPhoneChecks(private val test: Instrumentation, private val run: S
                         query.forEach { check(peer.getInputStream().read() == it.code) }
                         peer.getOutputStream().write(reply.toByteArray())
                     }
-                    answer("ID;", "ID0800;")
-                    answer("FA;", "FA027265000;")
-                    answer("MD0;", "MD02;")
-                    answer("SH0;", "SH0016;")
-                    answer("TX;", "TX0;")
+                    fun status(hz: String = "027265000", mode: String = "2", tx: Boolean = false) {
+                        answer("ID;", "ID0800;")
+                        answer("FA;", "FA$hz;")
+                        answer("MD0;", "MD0$mode;")
+                        answer("SH0;", "SH0016;")
+                        answer("TX;", if (tx) "TX1;" else "TX0;")
+                    }
+                    status()
                     await("FT-710 snapshot") { model.serial.value.snapshot == RadioSnapshot(27265000, "USB", false) }
                     report.put("ft710_jni_fragmented_read", true)
+                    click("Set 27045000 Hz")
+                    status()
+                    answer("FA027045000;", "")
+                    status("027045000")
+                    await("verified dial") { model.serial.value.snapshot == RadioSnapshot(27045000, "USB", false) }
+                    click("Set LSB")
+                    status("027045000")
+                    answer("MD01;", "")
+                    status("027045000", "1")
+                    await("verified mode") { model.serial.value.snapshot == RadioSnapshot(27045000, "LSB", false) }
+                    click("Set USB")
+                    status("027045000", "1")
+                    answer("MD02;", "")
+                    status("027045000", "1")
+                    await("mismatch") { model.serial.value.notice?.contains("mismatch") == true }
+                    check(model.serial.value.snapshot == null)
+                    click("Read radio status")
+                    status()
+                    await("recovered") { model.serial.value.snapshot != null }
+                    click("Set LSB")
+                    status(tx = true)
+                    await("TX interlock") { model.serial.value.notice?.contains("Nothing sent") == true }
+                    check(model.serial.value.snapshot == null)
+                    report.put("dial_mode_readback_mismatch_tx_guard", true)
                     click("Close port")
                     await("close") { model.serial.value.phase == PortPhase.CLOSED }
                     check(peer.getInputStream().read() == -1)

@@ -35,8 +35,6 @@ class SerialRadioController(
 ) : RadioController {
     private val lock = Mutex()
     private var port: SerialPort? = null
-    override val capabilities = RadioCapabilities(frequencyControl = false, ptt = false)
-    override suspend fun setFrequency(frequencyHz: Long) = BackendResult.Unavailable("CAT tuning is unavailable.")
     override suspend fun setPtt(enabled: Boolean) = BackendResult.Unavailable("PTT is unavailable.")
 
     override suspend fun connect(config: UsbRadioConfig): BackendResult = lock.withLock {
@@ -67,6 +65,37 @@ class SerialRadioController(
             requireNotNull(reader).read(model, exchange)
         } finally {
             exchange.invalidate()
+        }
+    }
+
+    override suspend fun change(model: HamlibModelRef, before: RadioSnapshot, change: RadioChange): RadioReadback {
+        val protocol = requireNotNull(TuningProtocol.forModel(model.id))
+        require(protocol.permits(change, before))
+        return transfer(4500) { active ->
+            val context = currentCoroutineContext()
+            val exchange = FrameExchange(active, context, nanoTime)
+            try {
+                val framing = ReadFraming(exchange)
+                val current = requireNotNull(reader).read(model, framing)
+                if (current != before) return@transfer RadioReadback(ChangeStatus.STALE, current)
+                val command = protocol.command(change, framing)
+                context.ensureActive()
+                if (protocol.requiresAck) protocol.verifyAck(exchange.query(command))
+                else active.write(command, 900)
+            } finally {
+                exchange.invalidate()
+            }
+
+            // Give the radio time to settle. Never retry a write, even on a lost response.
+            delay(100)
+            val readback = FrameExchange(active, context, nanoTime)
+            try {
+                val actual = requireNotNull(reader).read(model, readback)
+                val status = if (actual == change.target(before)) ChangeStatus.VERIFIED else ChangeStatus.MISMATCH
+                RadioReadback(status, actual)
+            } finally {
+                readback.invalidate()
+            }
         }
     }
 

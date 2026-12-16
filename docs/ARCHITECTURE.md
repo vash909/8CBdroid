@@ -218,6 +218,9 @@ applied model ID and version under the same controller lock. A synchronous JNI
 callback exchanges bounded frames on that worker. The UI discards readouts
 on refresh attempts, cancellation, failure, profile change and close. A read
 never changes the operating frequency, QSO log, audio or TX authorization.
+An explicit change holds the port lock through a fresh status check, one
+typed command and a full readback. The UI drops the actionable snapshot on
+any discrepancy. Neither a read nor a write can arm TX.
 See [USB scope and verification](USB_CAT.md).
 
 ## Microphone input and bench audio preview
@@ -264,8 +267,7 @@ owns the operating ViewModel and log completion callback, so no Activity is need
 for execution. Explicit output authorization belongs to one microphone-service
 generation and requires successful mediaPlayback promotion. Stop invalidates it
 before joined cleanup; no output state is persisted. [Continuous sessions](CONTINUOUS_RECEPTION.md)
-cover RX and operating TX; Message tools output remains foreground-only. CAT tuning and PTT control
-remain unimplemented.
+cover RX and operating TX; Message tools output remains foreground-only. Manual CAT changes are isolated from operating TX. PTT control remains unavailable.
 
 ## Microphone visualization
 

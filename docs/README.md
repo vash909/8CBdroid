@@ -4,7 +4,7 @@ Start with the [repository README](../README.md) for current capabilities and
 phone-audio setup. The app implements local FT8 RX/manual TX/AutoSeq, continuous
 sessions, a durable log with ADIF exchange/backups, and LAN monitoring
 with reviewed desktop contact import. [Validation](VALIDATION.md) records the exact scope of device evidence;
-CAT writes, PTT control, qualified USB audio, and desktop LAN TX remain unavailable.
+PTT control, qualified USB audio, and desktop LAN TX remain unavailable.
 
 ## Use and test the app
 
@@ -33,7 +33,7 @@ CAT writes, PTT control, qualified USB audio, and desktop LAN TX remain unavaila
 | [Spectrum and waterfall](SPECTRUM.md) | Local microphone visualization, bounded history, zoom/pan and display-only RX/TX cursors. |
 | [Live local reception](LIVE_RECEIVE.md) | Automatically decode complete microphone slots, distinguish local/LAN results and reset bounded receive sessions. |
 | [Recorded slots](RECORDED_SLOTS.md) | Import WAVs, supply UTC and interpret DT, estimated SNR and message/hash flags. |
-| [Hamlib read-only CAT and Dummy API](HAMLIB.md) | Source pin, Android native build, model selection, supported snapshots and software tests. |
+| [Hamlib CAT and Dummy API](HAMLIB.md) | Source pin, Android native build, model selection, supported snapshots and software tests. |
 | [USB serial and CAT scope](USB_CAT.md) | Request access and explicitly open a serial port with an applied profile. Hardware remains unverified. |
 
 ## Develop and verify

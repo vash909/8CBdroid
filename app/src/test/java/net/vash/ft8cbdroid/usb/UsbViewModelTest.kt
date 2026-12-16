@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.*
 import net.vash.ft8cbdroid.core.*
 import net.vash.ft8cbdroid.core.profile.*
+import net.vash.ft8cbdroid.core.radio.*
 import net.vash.ft8cbdroid.profile.ProfilesUiState
 import org.junit.*
 import org.junit.Assert.*
@@ -115,6 +116,40 @@ class UsbViewModelTest {
         assertEquals(PortPhase.CLOSED, vm.serial.value.phase)
         assertTrue(vm.serial.value.notice!!.contains("timed out"))
         assertTrue(opens.isEmpty())
+    }
+
+    @Test fun onlyLatestReadCanSubmitOnceAndCancellationClearsDial() = runTest {
+        val selected = HamlibModelRef(1049, "test", "FT-710")
+        val item = RadioModel(1049, "Yaesu", "FT-710", "test", 1, 4800, 38400, true, true, true, true)
+        profiles.value = profiles.value.copy(applied = profile.copy(radio = selected),
+            catalog = RadioCatalogSnapshot("test", listOf(item)))
+        var changes = 0
+        val stalled = object : RadioController by radio {
+            override suspend fun readStatus(model: HamlibModelRef) = RadioSnapshot(27265000, "USB", false)
+            override suspend fun change(model: HamlibModelRef, before: RadioSnapshot, change: RadioChange): RadioReadback {
+                changes++
+                awaitCancellation()
+            }
+        }
+        val vm = UsbViewModel(inventory, stalled, profiles)
+        attach(grant)
+        vm.open(endpoint)
+        vm.readStatus()
+        val old = requireNotNull(vm.serial.value.snapshot)
+        vm.readStatus()
+        vm.change(old, RadioChange.Mode.LSB)
+        assertEquals(0, changes)
+        val current = requireNotNull(vm.serial.value.snapshot)
+        vm.change(current, RadioChange.Mode.LSB)
+        vm.change(current, RadioChange.Mode.LSB)
+        vm.readStatus()
+        assertTrue(vm.serial.value.changing)
+        assertNull(vm.serial.value.snapshot)
+        vm.closePort()
+        assertEquals(PortPhase.CLOSED, vm.serial.value.phase)
+        assertTrue(vm.serial.value.notice!!.contains("unverified"))
+        assertEquals(1, changes)
+        assertEquals(1, closes)
     }
 
     private class FakeInventory : UsbInventory {

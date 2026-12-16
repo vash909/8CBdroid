@@ -8,14 +8,16 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.channels.Channel
-import net.vash.ft8cbdroid.core.radio.RadioSnapshot
+import net.vash.ft8cbdroid.core.radio.*
+import net.vash.ft8cbdroid.core.profile.HamlibModelRef
 import net.vash.ft8cbdroid.hamlib.NativeRadioReader
 import net.vash.ft8cbdroid.core.*
 import net.vash.ft8cbdroid.profile.ProfilesUiState
 
 enum class PortPhase { CLOSED, OPENING, OPEN, CLOSING }
 data class PortState(val phase: PortPhase = PortPhase.CLOSED, val config: UsbRadioConfig? = null,
-    val notice: String? = null, val reading: Boolean = false, val snapshot: RadioSnapshot? = null)
+    val notice: String? = null, val reading: Boolean = false, val snapshot: RadioSnapshot? = null,
+    val changing: Boolean = false)
 
 fun ProfilesUiState.supportsStatus(): Boolean {
     val selected = applied?.radio ?: return false
@@ -37,13 +39,44 @@ class UsbViewModel(private val inventory: UsbInventory, private val radio: Radio
     val serial = port.asStateFlow()
     private var session: Job? = null
 
-    private var requests: Channel<Unit>? = null
+    private data class Request(val before: RadioSnapshot? = null, val change: RadioChange? = null)
+    private var requests: Channel<Request>? = null
 
-    fun readStatus() {
+    fun readStatus() = submit(Request())
+
+    fun change(before: RadioSnapshot, change: RadioChange) {
+        val model = profiles.value.applied?.radio ?: return
+        if (before !== port.value.snapshot || TuningProtocol.forModel(model.id)?.permits(change, before) != true) return
+        submit(Request(before, change))
+    }
+
+    private fun submit(request: Request) {
         val current = port.value
         if (current.phase != PortPhase.OPEN || current.reading || !profiles.value.supportsStatus()) return
-        port.value = current.copy(reading = true, snapshot = null)
-        requests?.trySend(Unit)
+        port.value = current.copy(reading = true, snapshot = null, notice = null, changing = request.change != null)
+        requests?.trySend(request)
+    }
+
+    private suspend fun execute(config: UsbRadioConfig, selected: HamlibModelRef, request: Request): PortState {
+        val change = request.change
+        return if (change == null) {
+            val snapshot = withTimeout(5000) { radio.readStatus(selected) }
+            PortState(PortPhase.OPEN, config, snapshot = snapshot)
+        } else {
+            val result = withTimeout(11_000) {
+                radio.change(selected, requireNotNull(request.before), change)
+            }
+            val actual = result.actual
+            val reading = "${actual.frequencyHz} Hz · ${actual.mode} · ${if (actual.transmitting) "TX" else "RX"}"
+            when (result.status) {
+                ChangeStatus.VERIFIED -> PortState(PortPhase.OPEN, config,
+                    "Verified ${change.label}.", snapshot = actual)
+                ChangeStatus.STALE -> PortState(PortPhase.OPEN, config,
+                    "Radio changed. Nothing sent. Found $reading. Read again.")
+                ChangeStatus.MISMATCH -> PortState(PortPhase.OPEN, config,
+                    "Readback mismatch. Requested ${change.label}, found $reading. Read again.")
+            }
+        }
     }
 
     fun refresh() = inventory.refresh()
@@ -79,16 +112,17 @@ class UsbViewModel(private val inventory: UsbInventory, private val radio: Radio
                     is BackendResult.Unavailable -> reason = result.reason
                     BackendResult.Success -> {
                         ensureActive()
+                        reason = "Device or profile changed. Select a port again."
                         if (valid()) {
-                            val channel = Channel<Unit>(1)
+                            val channel = Channel<Request>(1)
                             requests = channel
                             port.value = PortState(PortPhase.OPEN, config)
                             for (request in channel) {
                                 refresh()
-                                if (!valid() || !profile.supportsStatus()) break
+                                if (!valid() || !profiles.value.supportsStatus()) break
                                 val selected = requireNotNull(profile.applied?.radio)
                                 val result = try {
-                                    withTimeout(5000) { radio.readStatus(selected) }
+                                    execute(config, selected, request)
                                 } catch (e: TimeoutCancellationException) {
                                     reason = "Radio read timed out. Check the model and serial settings, then reopen."
                                     return@launch
@@ -100,10 +134,9 @@ class UsbViewModel(private val inventory: UsbInventory, private val radio: Radio
                                 }
                                 ensureActive()
                                 if (!valid()) break
-                                port.value = PortState(PortPhase.OPEN, config, snapshot = result)
+                                port.value = result
                             }
                         }
-                        reason = "Device or profile changed. Select a port again."
                     }
                 }
             } catch (_: TimeoutCancellationException) {
@@ -115,7 +148,11 @@ class UsbViewModel(private val inventory: UsbInventory, private val radio: Radio
                 port.value = port.value.copy(phase = PortPhase.CLOSING)
                 withContext(NonCancellable) { radio.disconnect() }
                 session = null
-                port.value = PortState(notice = port.value.notice ?: reason)
+                val ending = port.value
+                val notice = if (ending.changing) {
+                    "Change unverified. Check the radio before reopening."
+                } else ending.notice ?: reason
+                port.value = PortState(notice = notice)
             }
         }
         session?.start()

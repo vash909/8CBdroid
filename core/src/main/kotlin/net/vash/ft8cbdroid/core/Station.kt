@@ -1,6 +1,8 @@
 package net.vash.ft8cbdroid.core
 
 import java.util.Locale
+import net.vash.ft8cbdroid.core.profile.HamlibModelRef
+import net.vash.ft8cbdroid.core.radio.*
 
 /** Validation matches WSJT-CB's complete CB callsign grammar; not an FT8 encoder. */
 object CbCallsign {
@@ -35,14 +37,11 @@ sealed interface BackendResult {
     data class Unavailable(val reason: String) : BackendResult
 }
 
-data class RadioCapabilities(val frequencyControl: Boolean, val ptt: Boolean)
-
 /** Hamlib/JNI and native Android CAT drivers implement this same boundary. */
 interface RadioController {
-    val capabilities: RadioCapabilities
     suspend fun connect(config: UsbRadioConfig): BackendResult
-    suspend fun readStatus(model: net.vash.ft8cbdroid.core.profile.HamlibModelRef): net.vash.ft8cbdroid.core.radio.RadioSnapshot
-    suspend fun setFrequency(frequencyHz: Long): BackendResult
+    suspend fun readStatus(model: HamlibModelRef): RadioSnapshot
+    suspend fun change(model: HamlibModelRef, before: RadioSnapshot, change: RadioChange): RadioReadback
     suspend fun setPtt(enabled: Boolean): BackendResult
     suspend fun disconnect()
 }

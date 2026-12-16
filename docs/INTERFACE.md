@@ -71,7 +71,7 @@ keyboard, the operating page scrolls so its controls remain reachable.
 | Audio & source | Local audio versus LAN, actual Android input devices and Fast/Standard profile. USB inputs appear when detected; manual output selects the phone speaker on Operate. |
 | Time synchronization | Regional/custom NTP server, NTP-first/GPS-first automatic startup and ten-minute retries, manual measurements/application and holdover status. |
 | WSJT-CB LAN | Desktop filter, UDP port, status, Replay and detailed decode history. |
-| USB / CAT | Explicit Hamlib catalog/search/details and software-only Dummy check, plus USB discovery, permission, explicit port selection and close. Serial settings come from the applied USB CAT profile. Choose the exact model, save and apply its profile, then request a one-shot frequency, mode and RX/TX reading where available. |
+| USB / CAT | Explicit Hamlib catalog/search/details and software-only Dummy check, plus USB discovery, permission, explicit port selection and close. Serial settings come from the applied USB CAT profile. Choose the exact model, save and apply its profile, then request a one-shot frequency, mode and RX/TX reading where available. In RX, supported models offer explicit FT8 dial presets and, where supported, sideband selection with readback. |
 | Microphone tools | Full spectrum controls, input diagnostics, UTC options and recent/complete-slot WAV export. |
 | Message tools | Codec previews, hash simulation, WAV generation/export and explicit bench speaker preview and one-shot UTC scheduling, plus built-in microphone reception with opt-in recovery after successful output. See [phone audio](PHONE_AUDIO.md). |
 | Recorded audio | Existing WAV import and recorded-slot decoder. |
