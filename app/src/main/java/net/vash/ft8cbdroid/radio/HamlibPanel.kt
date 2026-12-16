@@ -8,11 +8,12 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun HamlibPanel(state: HamlibUiState, onLoad: () -> Unit, onQuery: (String) -> Unit,
-    onSelect: (Int) -> Unit, onDummy: () -> Unit, onCancel: () -> Unit) {
+    onSelect: (Int) -> Unit, onDummy: () -> Unit, onCancel: () -> Unit,
+    editableProfile: String?, onUse: (Int) -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Hamlib model catalog", style = MaterialTheme.typography.titleMedium)
-            Text("Browse protocol metadata. No radio connection or CAT control is available yet.")
+            Text("Choose your exact radio model. USB adapters do not identify radios.")
             OutlinedButton(onClick = onLoad, enabled = state.busy == null) {
                 Text(if (state.catalog == null) "Load Hamlib models" else "Reload Hamlib models")
             }
@@ -36,7 +37,11 @@ fun HamlibPanel(state: HamlibUiState, onLoad: () -> Unit, onQuery: (String) -> U
                     Text("Upstream driver status: ${model.driverStatus}")
                     Text("Declared reads: frequency ${yesNo(model.readsFrequency)}, mode ${yesNo(model.readsMode)}, PTT ${yesNo(model.readsPtt)}")
                     if (model.baudMax > 0) Text("Serial rate range: ${model.baudMin}–${model.baudMax} baud")
-                    Text("These are backend declarations, not verified operations on your radio.", style = MaterialTheme.typography.bodySmall)
+                    if (model.snapshotSupported) {
+                        Text("Experimental · hardware unverified. Review the baud rate and framing before applying.")
+                        if (editableProfile == null) Text("Finish profile edits and close the serial port before changing models.")
+                        else Button(onClick = { onUse(model.id) }) { Text("Use ${model.name} in $editableProfile") }
+                    } else Text("Catalog only · CAT status unavailable in this app.")
                 }
             }
             HorizontalDivider()

@@ -1,8 +1,42 @@
-# Hamlib catalog and native API
+# Hamlib catalog, read-only CAT and native API
 
 **Settings → USB / CAT** includes an explicitly loaded model catalog and a
 software-only Dummy check. Neither connects to a physical radio. USB descriptor
 permissions remain a separate feature; discovery still opens no serial port.
+
+## Experimental status reads
+
+Select the exact radio in **USB / CAT**. **Use … in …** stages a model in
+the named profile for review. Finish or discard other edits first. Save
+and apply the profile, then follow [the USB guide](USB_CAT.md). This is
+independent of the catalog's upstream capability flags.
+
+| Backend family | Models covered by host transcripts |
+| --- | --- |
+| Yaesu NewCAT | FT-710, FT-991, FT-891, FTDX10, FTDX101D, FTDX101MP, FTDX1200, FTDX3000 |
+| Kenwood | TS-2000, TS-480, TS-590S, TS-590SG |
+| Icom CI-V | IC-7300, IC-7100, IC-7610, IC-705, IC-9700 |
+
+Use default CI-V addresses. Reads target VFO A or the selected CI-V VFO.
+Mode and RX/TX indications can refer to the current receiver or global rig
+state. Split, memory operation, unsolicited frames, alternate addresses and
+firmware variants are unqualified. A failed request closes the port. No
+hardware combination has been verified.
+
+The adapter opens a fresh pinned Hamlib rig with a private capability table
+and no OS device path. It omits normal initialization and shutdown hooks
+that may change radio settings. Explicit backend getters drive the transaction.
+Linker wrappers intercept synchronous block writes, reads and flush requests
+only on the calling thread. Exact model-specific query forms and response
+structure are checked before backend parsing. A Yaesu identity mismatch stops
+before any status query. There is no model guessing or raw command field.
+
+The controller owns the worker and serial lock. Each frame has a 900 ms
+budget including writes and fragments, with at most 12 exchanges, 128 bytes
+per response and 4.5 seconds of transaction I/O. A five-second coroutine
+timeout cancels the request. Native calls and driver I/O finish cooperatively.
+Callbacks are synchronous and invalid after return. Recheck the adapter
+against any new Hamlib pin before changing the supported set.
 
 ## Available behavior
 
@@ -24,7 +58,7 @@ separately in [Operating profiles](OPERATING_PROFILES.md); neither picker opens 
 invalidates the request and discards late results; another explicit request can
 retry. Finite native catalog/Dummy operations finish cooperatively before the
 serialized native boundary is released; coroutine cancellation cannot interrupt
-arbitrary C code. No hardware I/O exists behind this boundary.
+arbitrary C code. Catalog and Dummy calls never access an adapter.
 
 ## Source pin and build
 
@@ -63,7 +97,7 @@ catalog therefore describes this particular compiled configuration.
 The USB bridge patch from
 [JS8Call Android](https://github.com/JS8Call-improved/Android-port/tree/55d18d44100c990f6f7074615036c3aeca2924bb/android/hamlib)
 was evaluated for applicability to stable 4.7.2. It is not included or linked:
-Android USB transport hooks and their lifecycle still require a later backend.
+the read path uses the bounded callback adapter described above.
 A patch applying cleanly does not establish a working transport.
 
 ## Verify the backend
@@ -77,7 +111,7 @@ timeout 900 bash scripts/check_hamlib.sh
 
 This runs the same native adapter with the pinned source library and checks
 catalog identities/metadata, representative manufacturer coverage, repeated
-catalog loads and twenty Dummy open/read/close cycles. It opens no radio ports.
+catalog loads, scripted CAT responses for all 17 enabled IDs, malformed frames, identity mismatch, recovery and twenty Dummy cycles. It opens no radio ports.
 
 For a phone, install matching app/probe APKs from a successful CI run, then:
 
@@ -96,11 +130,8 @@ reopening through the real app UI. Evidence belongs in [validation](VALIDATION.m
 
 ## Remaining work
 
-[Android serial transport](USB_CAT.md) handles explicit opening, permission
-checks, bounded transfers and detach independently. Hamlib does not use it yet. Real frequency/status
-reads, frequency writes, CAT PTT and physical radio/cable qualification are not
-implemented by this catalog. Operating profiles save configuration separately. CAT and USB audio remain
-separate capabilities. Only actual device/radio tests can qualify a configuration.
+Qualify [serial reads](USB_CAT.md) with physical cables and radios. Frequency
+and mode changes, PTT control and USB audio are separate capabilities.
 
 Hamlib is LGPL-2.1-or-later, with bundled cJSON under MIT. Source pins, local
 patches and license assets accompany the build; see

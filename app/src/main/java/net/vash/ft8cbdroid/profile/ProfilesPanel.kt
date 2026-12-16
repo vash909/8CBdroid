@@ -51,14 +51,17 @@ fun ProfilesPanel(state: ProfilesUiState, onEdit: (ProfileDraft) -> Unit, onSele
     Text("CAT backend: ${if (p.radio == null) "none" else "Hamlib"}")
     if (p.mode == ConnectionMode.USB_CAT || p.radio != null) {
         Text(p.radio?.let { "${it.label} · #${it.id} · ${it.version}" } ?: "No radio model selected")
-        Text("After applying, select a serial port in USB / CAT. Radio control is unavailable. Catalog entries are unverified.", style = MaterialTheme.typography.bodySmall)
+        val readable = state.catalog?.models?.any { it.id == p.radio?.id && it.snapshotSupported } == true
+        Text(if (readable) "Experimental read-only CAT. Check the serial settings, save and apply, then open a port in USB / CAT."
+            else "Serial setup only. Choose a model marked Read status for experimental CAT reads.",
+            style = MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick = onLoadModels, enabled = enabled) { Text("Load radio models") }
         state.catalog?.let {
             OutlinedTextField(state.query, onQuery, label = { Text("Find radio model or ID") }, singleLine = true,
                 enabled = enabled, modifier = Modifier.fillMaxWidth())
             Text("${state.models.size} serial models · showing up to 8")
             state.models.take(8).forEach { model ->
-                TextButton(onClick = { onModel(model.id) }, enabled = enabled) { Text("${model.manufacturer} ${model.name} · #${model.id}") }
+                TextButton(onClick = { onModel(model.id) }, enabled = enabled) { Text("${model.manufacturer} ${model.name} · #${model.id}" + if (model.snapshotSupported) " · Read status" else "") }
             }
             if (state.models.isEmpty()) Text("No matching serial radio models.")
         }

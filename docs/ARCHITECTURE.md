@@ -41,7 +41,7 @@ app (Compose, ViewModels, DataStore, Android USB/document access)
  │        log/ADIF codecs, radio/audio/DSP contracts)
  ├── audio (AndroidMicrophoneCapture; device access and recording worker)
  │    └── core
- ├── radio:hamlib (pinned native catalog + fixed Dummy JNI; no hardware transport)
+ ├── radio:hamlib (pinned catalog, Dummy and read-only serial JNI)
  │    └── core
  ├── dsp:ft8 (NativeFt8Engine + JNI bridge)
  │    └── core
@@ -213,10 +213,12 @@ profile and inventory, cancels on detach or access loss, and waits for cleanup
 before accepting another open. `SerialRadioController` serializes bounded byte
 transfers and lifecycle operations on a worker dispatcher. `AndroidSerialConnector`
 rechecks device identity, port and permission, then applies the profile settings.
-No handles or Android device IDs are persisted. No CAT capability is advertised.
-The source-built Hamlib/JNI catalog is included, but is not connected to the
-Java USB transport. That bridge remains separate work behind `RadioController`;
-no physical CAT operation is enabled. CAT and USB audio are separate capabilities. See [USB scope and verification](USB_CAT.md).
+No handles or Android device IDs are persisted. `NativeRadioReader` uses the
+applied model ID and version under the same controller lock. A synchronous JNI
+callback exchanges bounded frames on that worker. The UI discards readouts
+on refresh attempts, cancellation, failure, profile change and close. A read
+never changes the operating frequency, QSO log, audio or TX authorization.
+See [USB scope and verification](USB_CAT.md).
 
 ## Microphone input and bench audio preview
 
@@ -262,7 +264,7 @@ owns the operating ViewModel and log completion callback, so no Activity is need
 for execution. Explicit output authorization belongs to one microphone-service
 generation and requires successful mediaPlayback promotion. Stop invalidates it
 before joined cleanup; no output state is persisted. [Continuous sessions](CONTINUOUS_RECEPTION.md)
-cover RX and operating TX; Message tools output remains foreground-only. CAT/PTT
+cover RX and operating TX; Message tools output remains foreground-only. CAT tuning and PTT control
 remain unimplemented.
 
 ## Microphone visualization
@@ -282,10 +284,9 @@ See [spectrum limits and tests](SPECTRUM.md).
 `RadioCatalog` and its typed model/Dummy results live in the JVM core. The
 Android `radio:hamlib` adapter loads the compiled catalog on an IO dispatcher
 through a serialized JNI boundary. `HamlibViewModel` admits one request and
-invalidates cancelled results; Compose only renders state/actions. A hardcoded
-Dummy operation is the only native open path. No physical model/device path is
-accepted, and `PendingRadioController` remains the hardware placeholder. See
-[the Hamlib guide](HAMLIB.md) for source pin, build, API bounds and transport gaps.
+invalidates cancelled results; Compose only renders state/actions. Physical model
+reads use a separate, restricted native entry point. Dummy is never selected
+as a fallback. See [the Hamlib guide](HAMLIB.md) for source pin, build, API bounds and transport gaps.
 
 ## Optional session diagnostics
 

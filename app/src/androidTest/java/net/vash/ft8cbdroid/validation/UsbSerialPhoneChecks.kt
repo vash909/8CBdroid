@@ -23,6 +23,9 @@ import java.net.Socket
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import net.vash.ft8cbdroid.MainActivity
+import net.vash.ft8cbdroid.hamlib.NativeRadioReader
+import net.vash.ft8cbdroid.radio.HamlibViewModel
+import net.vash.ft8cbdroid.core.radio.RadioSnapshot
 import net.vash.ft8cbdroid.core.*
 import net.vash.ft8cbdroid.core.profile.*
 import net.vash.ft8cbdroid.profile.ProfilesUiState
@@ -70,10 +73,28 @@ class UsbSerialPhoneChecks(private val test: Instrumentation, private val run: S
             await("Android inventory") { actual.uiState.value.scanned }
             check(actual.uiState.value.error == null && actual.serial.value.phase == PortPhase.CLOSED)
             report.put("android_inventory", true)
-            val settings = SerialSettings(19200, 7, 2, SerialParity.EVEN)
+            val profileOwner = current.receiveRuntime.profiles
+            await("profiles") { profileOwner.uiState.value.ready }
+            val original = profileOwner.uiState.value
+            lateinit var hamlib: HamlibViewModel
+            test.runOnMainSync { hamlib = ViewModelProvider(current)[HamlibViewModel::class.java] }
+            click("Load Hamlib models")
+            await("catalog") { hamlib.uiState.value.catalog != null }
+            val catalog = requireNotNull(hamlib.uiState.value.catalog)
+            check(catalog.models.count { it.snapshotSupported } == 17)
+            test.runOnMainSync { hamlib.query("FT-710") }
+            click("Yaesu FT-710 · #1049")
+            click("Use FT-710 in ${original.draft!!.value.name}")
+            val choice = profileOwner.uiState.value
+            check(choice.saved == original.saved && choice.applied == original.applied)
+            val selected = requireNotNull(choice.draft?.value?.radio)
+            check(selected.id == 1049 && selected.version == catalog.version)
+            test.runOnMainSync { profileOwner.discard() }
+            report.put("explicit_model_draft_only", true)
+            val settings = SerialSettings(19200)
             val profile = OperatingProfile(mode = ConnectionMode.USB_CAT,
-                radio = HamlibModelRef(9, "test", "Fixture"), serial = settings)
-            val profiles = MutableStateFlow(ProfilesUiState(applied = profile, busy = false))
+                radio = selected, serial = settings)
+            val profiles = MutableStateFlow(ProfilesUiState(applied = profile, busy = false, catalog = catalog))
             val local = InetAddress.getLoopbackAddress()
             ServerSocket(0, 1, local).use { server ->
                 server.soTimeout = 3000
@@ -90,7 +111,7 @@ class UsbSerialPhoneChecks(private val test: Instrumentation, private val run: S
                         override fun write(bytes: ByteArray, timeoutMs: Int) = socket.getOutputStream().write(bytes)
                         override fun close() = socket.close()
                     }
-                })
+                }, reader = NativeRadioReader)
                 lateinit var model: UsbViewModel
                 test.runOnMainSync {
                     val factory = viewModelFactory { initializer { UsbViewModel(inventory, controller, profiles) } }
@@ -99,7 +120,7 @@ class UsbSerialPhoneChecks(private val test: Instrumentation, private val run: S
                         MaterialTheme {
                             Column(Modifier.verticalScroll(rememberScrollState())) {
                                 UsbPanel(model.uiState.collectAsState().value, profiles.collectAsState().value, model.serial.collectAsState().value,
-                                    model::refresh, model::requestPermission, model::cancelPermission, model::open, model::closePort)
+                                    model::refresh, model::requestPermission, model::cancelPermission, model::open, model::closePort, model::readStatus)
                             }
                         }
                     }
@@ -125,6 +146,18 @@ class UsbSerialPhoneChecks(private val test: Instrumentation, private val run: S
                         peer.getOutputStream().write(byteArrayOf(3, 4, 5))
                         check(controller.readExactly(3, 1000).contentEquals(byteArrayOf(3, 4, 5)))
                     }
+                    click("Read radio status")
+                    fun answer(query: String, reply: String) {
+                        query.forEach { check(peer.getInputStream().read() == it.code) }
+                        peer.getOutputStream().write(reply.toByteArray())
+                    }
+                    answer("ID;", "ID0800;")
+                    answer("FA;", "FA027265000;")
+                    answer("MD0;", "MD02;")
+                    answer("SH0;", "SH0016;")
+                    answer("TX;", "TX0;")
+                    await("FT-710 snapshot") { model.serial.value.snapshot == RadioSnapshot(27265000, "USB", false) }
+                    report.put("ft710_jni_fragmented_read", true)
                     click("Close port")
                     await("close") { model.serial.value.phase == PortPhase.CLOSED }
                     check(peer.getInputStream().read() == -1)
@@ -133,13 +166,28 @@ class UsbSerialPhoneChecks(private val test: Instrumentation, private val run: S
                 await("reopen") { model.serial.value.phase == PortPhase.OPEN }
                 server.accept().use { peer ->
                     peer.soTimeout = 2000
+                    click("Read radio status")
+                    "ID;".forEach { check(peer.getInputStream().read() == it.code) }
                     inventory.state.value = UsbInventoryState(true, true)
                     await("detach") { model.serial.value.phase == PortPhase.CLOSED }
+                    check(model.serial.value.snapshot == null)
                     check(peer.getInputStream().read() == -1)
                 }
+                inventory.access(UsbAccess.GRANTED)
+                click(open)
+                await("reopen after detach") { model.serial.value.phase == PortPhase.OPEN }
+                server.accept().use { peer ->
+                    peer.soTimeout = 2000
+                    click("Read radio status")
+                    "ID;".forEach { check(peer.getInputStream().read() == it.code) }
+                    peer.getOutputStream().write("ID0570;".toByteArray())
+                    await("mismatched radio") { model.serial.value.phase == PortPhase.CLOSED }
+                    check(model.serial.value.snapshot == null && peer.getInputStream().read() == -1)
+                }
+                report.put("detach_and_wrong_identity_fail_closed", true)
                 inventory.access(UsbAccess.NOT_REQUESTED)
                 click("Request USB permission")
-                check(attempts == 3 && model.serial.value.phase == PortPhase.CLOSED)
+                check(attempts == 4 && model.serial.value.phase == PortPhase.CLOSED)
                 report.put("permission_busy_retry_loopback_close_detach", true)
             }
             report.put("result", "PASS")

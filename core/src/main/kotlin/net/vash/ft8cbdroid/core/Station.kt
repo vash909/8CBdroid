@@ -41,6 +41,7 @@ data class RadioCapabilities(val frequencyControl: Boolean, val ptt: Boolean)
 interface RadioController {
     val capabilities: RadioCapabilities
     suspend fun connect(config: UsbRadioConfig): BackendResult
+    suspend fun readStatus(model: net.vash.ft8cbdroid.core.profile.HamlibModelRef): net.vash.ft8cbdroid.core.radio.RadioSnapshot
     suspend fun setFrequency(frequencyHz: Long): BackendResult
     suspend fun setPtt(enabled: Boolean): BackendResult
     suspend fun disconnect()

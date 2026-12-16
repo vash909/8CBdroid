@@ -52,6 +52,32 @@ class ProfilesViewModelTest {
     }
     @Before fun before() { Dispatchers.setMain(dispatcher) }
     @After fun after() { stores.forEach { it.clear() }; Dispatchers.resetMain() }
+    @Test fun catalogSelectionStagesExactModelAndNeverChangesAppliedRadioBeforeApply() = runTest(dispatcher) {
+        val repo = Repository()
+        val runtime = Runtime()
+        val catalog = Catalog()
+        val row = RadioModel(1049, "Yaesu", "FT-710", "Stable", 1, 4800, 115200, true, true, true, true)
+        catalog.snapshot = catalog.snapshot.copy(models = catalog.snapshot.models + row)
+        val vm = vm(repo, runtime, catalog)
+        runCurrent()
+        vm.stageUsbModel(catalog.snapshot, 3073)
+        assertFalse(vm.uiState.value.dirty)
+        vm.stageUsbModel(catalog.snapshot, 1049)
+        assertEquals(1049, vm.uiState.value.draft!!.value.radio!!.id)
+        assertNull(repo.value.active.radio)
+        assertNull(vm.uiState.value.applied!!.radio)
+        vm.save()
+        runCurrent()
+        assertNull(vm.uiState.value.applied!!.radio)
+        vm.apply()
+        runCurrent()
+        assertEquals(1049, vm.uiState.value.applied!!.radio!!.id)
+        assertEquals(ConnectionMode.USB_CAT, vm.uiState.value.applied!!.mode)
+        val restored = vm(repo, Runtime(), catalog)
+        runCurrent()
+        assertEquals(vm.uiState.value.applied, restored.uiState.value.applied)
+    }
+
     @Test fun startupRestoresOnlyConfigurationAfterCleanupAndNeverStartsAConnection() = runTest(dispatcher) {
         val runtime = Runtime().apply { cleanup = CompletableDeferred() }
         val vm = vm(Repository(), runtime); runCurrent()

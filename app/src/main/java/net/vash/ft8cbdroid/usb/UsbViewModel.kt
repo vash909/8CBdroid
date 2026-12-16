@@ -7,12 +7,21 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.channels.Channel
+import net.vash.ft8cbdroid.core.radio.RadioSnapshot
+import net.vash.ft8cbdroid.hamlib.NativeRadioReader
 import net.vash.ft8cbdroid.core.*
 import net.vash.ft8cbdroid.profile.ProfilesUiState
 
 enum class PortPhase { CLOSED, OPENING, OPEN, CLOSING }
 data class PortState(val phase: PortPhase = PortPhase.CLOSED, val config: UsbRadioConfig? = null,
-    val notice: String? = null)
+    val notice: String? = null, val reading: Boolean = false, val snapshot: RadioSnapshot? = null)
+
+fun ProfilesUiState.supportsStatus(): Boolean {
+    val selected = applied?.radio ?: return false
+    return ready && applied.mode == ConnectionMode.USB_CAT && catalog?.version == selected.version &&
+        catalog.models.any { it.id == selected.id && it.snapshotSupported }
+}
 
 fun UsbDeviceInfo.endpoint(index: Int, profile: ProfilesUiState): UsbRadioConfig? {
     val applied = profile.applied ?: return null
@@ -27,6 +36,15 @@ class UsbViewModel(private val inventory: UsbInventory, private val radio: Radio
     private val port = MutableStateFlow(PortState())
     val serial = port.asStateFlow()
     private var session: Job? = null
+
+    private var requests: Channel<Unit>? = null
+
+    fun readStatus() {
+        val current = port.value
+        if (current.phase != PortPhase.OPEN || current.reading || !profiles.value.supportsStatus()) return
+        port.value = current.copy(reading = true, snapshot = null)
+        requests?.trySend(Unit)
+    }
 
     fun refresh() = inventory.refresh()
     fun requestPermission(key: String) {
@@ -62,8 +80,28 @@ class UsbViewModel(private val inventory: UsbInventory, private val radio: Radio
                     BackendResult.Success -> {
                         ensureActive()
                         if (valid()) {
+                            val channel = Channel<Unit>(1)
+                            requests = channel
                             port.value = PortState(PortPhase.OPEN, config)
-                            awaitCancellation()
+                            for (request in channel) {
+                                refresh()
+                                if (!valid() || !profile.supportsStatus()) break
+                                val selected = requireNotNull(profile.applied?.radio)
+                                val result = try {
+                                    withTimeout(5000) { radio.readStatus(selected) }
+                                } catch (e: TimeoutCancellationException) {
+                                    reason = "Radio read timed out. Check the model and serial settings, then reopen."
+                                    return@launch
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    reason = "Radio read failed. Verify the model, cable and serial settings, then reopen."
+                                    return@launch
+                                }
+                                ensureActive()
+                                if (!valid()) break
+                                port.value = PortState(PortPhase.OPEN, config, snapshot = result)
+                            }
                         }
                         reason = "Device or profile changed. Select a port again."
                     }
@@ -71,6 +109,8 @@ class UsbViewModel(private val inventory: UsbInventory, private val radio: Radio
             } catch (_: TimeoutCancellationException) {
                 reason = "Opening timed out. Check the adapter and try again."
             } finally {
+                requests?.close()
+                requests = null
                 monitor.cancel()
                 port.value = port.value.copy(phase = PortPhase.CLOSING)
                 withContext(NonCancellable) { radio.disconnect() }
@@ -98,7 +138,7 @@ class UsbViewModel(private val inventory: UsbInventory, private val radio: Radio
         fun factory(context: Context, profiles: StateFlow<ProfilesUiState>) = viewModelFactory {
             initializer {
                 val inventory = AndroidUsbInventory(context)
-                val model = UsbViewModel(inventory, SerialRadioController(AndroidSerialConnector(context)), profiles)
+                val model = UsbViewModel(inventory, SerialRadioController(AndroidSerialConnector(context), reader = NativeRadioReader), profiles)
                 inventory.onDetach = { path ->
                     if (model.serial.value.config?.path == path) model.stop("USB device detached. Select a port again.")
                 }

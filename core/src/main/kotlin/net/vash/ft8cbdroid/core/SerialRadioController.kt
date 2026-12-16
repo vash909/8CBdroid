@@ -7,6 +7,8 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import net.vash.ft8cbdroid.core.profile.SerialSettings
+import net.vash.ft8cbdroid.core.profile.HamlibModelRef
+import net.vash.ft8cbdroid.core.radio.*
 
 /** A single attachment, never a saved adapter preference. Port indices are zero-based. */
 data class UsbRadioConfig(
@@ -24,10 +26,11 @@ fun interface SerialConnector {
     fun open(config: UsbRadioConfig): SerialPort
 }
 
-/** One owner serializes open, byte transfers and close. No radio protocol is selected here. */
+/** One owner serializes open, full status transactions, byte transfers and close. */
 class SerialRadioController(
     private val connector: SerialConnector,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val reader: RadioReader? = null,
     private val nanoTime: () -> Long = System::nanoTime,
 ) : RadioController {
     private val lock = Mutex()
@@ -55,6 +58,15 @@ class SerialRadioController(
                 is UnsupportedOperationException, is IllegalArgumentException -> "Unsupported serial settings. Check the applied profile."
                 else -> "Port busy, detached or unavailable. Check the cable and try again."
             })
+        }
+    }
+
+    override suspend fun readStatus(model: HamlibModelRef): RadioSnapshot = transfer(4500) { active ->
+        val exchange = FrameExchange(active, currentCoroutineContext(), nanoTime)
+        try {
+            requireNotNull(reader).read(model, exchange)
+        } finally {
+            exchange.invalidate()
         }
     }
 

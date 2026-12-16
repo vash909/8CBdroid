@@ -1,7 +1,7 @@
 # USB serial transport
 
-**Experimental · hardware unverified**. This opens a serial port without
-identifying, tuning or keying a radio. It does not route audio. Some drivers
+**Experimental · hardware unverified**. Opening a port sends no CAT commands.
+Only **Read radio status** requests data. It does not route audio. Some drivers
 or adapters can change control lines during initialization or flow control.
 Check the wiring before opening, especially where a line can activate PTT.
 
@@ -15,7 +15,11 @@ Check the wiring before opening, especially where a line can activate PTT.
 3. Check the displayed parameters and choose **Open device … · port …**.
    Ports are numbered from one on screen. Unsupported settings fail without
    silently substituting defaults. A busy port can be retried after release.
-4. Use **Cancel opening** or **Close port**. Switching tabs or rotating keeps
+4. For a [supported model](HAMLIB.md), tap **Read radio status**. The result
+   is a single snapshot in Hz with mode and RX/TX status. It never sets the
+   dial or authorizes TX. The app clears a previous result on a new request.
+   If a read fails, verify the model, settings and cable before reopening.
+5. Use **Cancel opening** or **Close port**. Switching tabs or rotating keeps
    the session. A profile change, permission loss detected on refresh, unplug
    or destruction of the owner ends it. Recheck access and select a port
    explicitly after reconnecting. Android may still remember a permission.
@@ -25,7 +29,10 @@ The ten-second open timeout cancels the request. An in-progress blocking
 driver call must return before cleanup can finish. Late handles are closed.
 The internal byte API accepts 1–4096 bytes and a 1–5000 ms timeout. Reads
 accumulate fragments under one deadline and fail closed on incomplete input.
-The current UI opens and closes only. No Hamlib commands use the port yet.
+To select a model from **USB / CAT**, tap **Load Hamlib models**, search
+for the exact name (for example **FT-710**), choose the matching row and
+tap **Use FT-710 in …**. Verify the profile name, baud and framing before
+saving and applying. The app never derives a radio model from a USB chip.
 
 ## Discovery and permission
 
@@ -56,7 +63,7 @@ included in APK assets and linked in [third-party notices](../THIRD_PARTY_NOTICE
 Descriptor discovery and permission handling use no native driver. A separate
 source-built Hamlib library now exposes a model catalog and software-only Dummy
 check; it does not consume these USB grants or open ports. See [the Hamlib guide](HAMLIB.md).
-A native Hamlib bridge and physical tests are still pending.
+The separate read-only bridge uses the Android-owned open port.
 [Operating profiles](OPERATING_PROFILES.md) can save a Hamlib model/version and
 serial preferences. Saving never binds an adapter or opens a port.
 The FT8 DSP library remains separate from CAT.
@@ -101,8 +108,9 @@ When a data/OTG adapter and serial interface are available:
    and after success. No reconnect, automatic data or CAT/PTT command is expected.
 
 With the matching debug and test APKs installed, run the isolated Android check.
-It scans the actual inventory, then uses a simulated two-port adapter and two
-loopback sockets for permission, busy retry, fragmented reads, close and detach.
+It scans the actual inventory, stages FT-710 without saving and exercises
+a simulated two-port adapter with loopback sockets. It verifies fragmented
+JNI status reads, busy retry, close, detach during a read and wrong identity.
 It never requests real USB access or opens a physical interface.
 
 ```sh
@@ -121,14 +129,10 @@ pending. Current accepted checks are recorded in [validation](VALIDATION.md).
 
 ## CAT support boundary
 
-No radio/OTG-cable combination is qualified. CAT support requires a separate
-backend and physical validation with a documented phone/radio/cable setup:
+No radio/OTG-cable combination is qualified. For hardware validation:
 
-- Choose the pinned Hamlib model ID and actual radio serial settings, interface
-  and port. Define frequency/status fixtures and keep upstream driver declarations
-  distinct from verified Android operations.
-- Connect the selected Hamlib backend to the serial transport for read-only
-  operations. Keep tuning and PTT disabled until separately implemented.
+- Compare a snapshot against the radio display and record mode, firmware,
+  VFO, interface, settings and results without exposing serial numbers.
 - Verify permission, connection, identity/frequency read, repeated reconnect and
   unplug with the documented phone/radio/cable. Keep CAT and USB audio separate.
 
