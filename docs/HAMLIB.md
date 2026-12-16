@@ -96,8 +96,8 @@ reopening through the real app UI. Evidence belongs in [validation](VALIDATION.m
 
 ## Remaining work
 
-USB serial transport must be connected behind the radio contracts with explicit
-permission, bounded I/O and detach/reconnect handling. Real frequency/status
+[Android serial transport](USB_CAT.md) handles explicit opening, permission
+checks, bounded transfers and detach independently. Hamlib does not use it yet. Real frequency/status
 reads, frequency writes, CAT PTT and physical radio/cable qualification are not
 implemented by this catalog. Operating profiles save configuration separately. CAT and USB audio remain
 separate capabilities. Only actual device/radio tests can qualify a configuration.

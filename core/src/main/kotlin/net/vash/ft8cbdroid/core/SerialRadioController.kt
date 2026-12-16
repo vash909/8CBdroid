@@ -1,0 +1,106 @@
+package net.vash.ft8cbdroid.core
+
+import java.io.Closeable
+import java.io.IOException
+import java.net.SocketTimeoutException
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import net.vash.ft8cbdroid.core.profile.SerialSettings
+
+/** A single attachment, never a saved adapter preference. Port indices are zero-based. */
+data class UsbRadioConfig(
+    val path: String, val deviceId: Int, val vendorId: Int, val productId: Int,
+    val port: Int, val settings: SerialSettings,
+)
+
+interface SerialPort : Closeable {
+    fun read(buffer: ByteArray, timeoutMs: Int): Int
+    fun write(bytes: ByteArray, timeoutMs: Int)
+}
+
+fun interface SerialConnector {
+    /** Open and configure the exact endpoint or release all acquired resources before throwing. */
+    fun open(config: UsbRadioConfig): SerialPort
+}
+
+/** One owner serializes open, byte transfers and close. No radio protocol is selected here. */
+class SerialRadioController(
+    private val connector: SerialConnector,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val nanoTime: () -> Long = System::nanoTime,
+) : RadioController {
+    private val lock = Mutex()
+    private var port: SerialPort? = null
+    override val capabilities = RadioCapabilities(frequencyControl = false, ptt = false)
+    override suspend fun setFrequency(frequencyHz: Long) = BackendResult.Unavailable("CAT tuning is unavailable.")
+    override suspend fun setPtt(enabled: Boolean) = BackendResult.Unavailable("PTT is unavailable.")
+
+    override suspend fun connect(config: UsbRadioConfig): BackendResult = lock.withLock {
+        if (port != null) return@withLock BackendResult.Unavailable("Close the current serial port first.")
+        try {
+            config.settings.validate()
+            require(config.port >= 0 && config.path.isNotBlank())
+            // Assign inside the worker so prompt cancellation on dispatcher return cannot lose a handle.
+            withContext(io) { port = connector.open(config) }
+            currentCoroutineContext().ensureActive()
+            BackendResult.Success
+        } catch (e: CancellationException) {
+            release()
+            throw e
+        } catch (e: Exception) {
+            release()
+            BackendResult.Unavailable(when (e) {
+                is SecurityException -> "USB access lost. Request permission again."
+                is UnsupportedOperationException, is IllegalArgumentException -> "Unsupported serial settings. Check the applied profile."
+                else -> "Port busy, detached or unavailable. Check the cable and try again."
+            })
+        }
+    }
+
+    /** A single deadline covers all fragments. A zero-byte driver result means timeout. */
+    suspend fun readExactly(size: Int, timeoutMs: Int): ByteArray = transfer(timeoutMs) { active ->
+        require(size in 1..4096)
+        val start = nanoTime()
+        val result = ByteArray(size)
+        var offset = 0
+        while (offset < size) {
+            currentCoroutineContext().ensureActive()
+            val remaining = timeoutMs - (nanoTime() - start) / 1_000_000L
+            if (remaining <= 0) throw SocketTimeoutException()
+            val chunk = ByteArray(size - offset)
+            val count = active.read(chunk, remaining.toInt())
+            if (count == 0 || nanoTime() - start > timeoutMs * 1_000_000L) throw SocketTimeoutException()
+            if (count !in 1..chunk.size) throw IOException("Invalid serial read count")
+            chunk.copyInto(result, offset, 0, count)
+            offset += count
+        }
+        result
+    }
+
+    suspend fun write(bytes: ByteArray, timeoutMs: Int) = transfer(timeoutMs) { active ->
+        require(bytes.size in 1..4096)
+        active.write(bytes, timeoutMs)
+    }
+
+    private suspend fun <T> transfer(timeoutMs: Int, operation: suspend (SerialPort) -> T): T = lock.withLock {
+        require(timeoutMs in 1..5000)
+        val active = port ?: throw IOException("Serial port closed")
+        try {
+            withContext(io) { operation(active) }
+        } catch (e: Exception) {
+            release()
+            throw e
+        }
+    }
+
+    private suspend fun release() {
+        val active = port ?: return
+        port = null
+        withContext(NonCancellable + io) {
+            try { active.close() } catch (_: IOException) { /* Already detached. */ }
+        }
+    }
+
+    override suspend fun disconnect() = lock.withLock { release() }
+}

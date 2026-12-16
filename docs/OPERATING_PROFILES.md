@@ -13,7 +13,9 @@ TX off. A profile is configuration, not a connection or hardware qualification.
 3. For USB CAT, load/search the compiled Hamlib serial-model catalog, choose a
    real model and set baud, data bits, stop bits, parity and flow control. Dummy
    and non-serial models cannot be chosen. The baud must fit the model's declared
-   range. These settings are saved only: no CAT transport/control exists yet.
+   range. Save and apply the profile, then open a port explicitly in
+   [USB / CAT](USB_CAT.md). Changing the applied profile ends an open serial
+   session. Radio control remains unavailable.
 4. Choose input and output route types independently of CAT. Input preference
    selects an available Android input of that type. If absent, reception is
    unavailable until the route appears or you explicitly select another input.

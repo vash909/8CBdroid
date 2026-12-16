@@ -1,4 +1,31 @@
-# USB CAT integration
+# USB serial transport
+
+**Experimental · hardware unverified**. This opens a serial port without
+identifying, tuning or keying a radio. It does not route audio. Some drivers
+or adapters can change control lines during initialization or flow control.
+Check the wiring before opening, especially where a line can activate PTT.
+
+## Open a port
+
+1. In **Settings → Operating profiles**, choose USB CAT, select a catalog model
+   and set baud, data bits, stop bits, parity and flow control. Save and apply.
+2. Open **Settings → USB / CAT**, tap **Find USB devices** and request access
+   for the intended adapter. Cancellation discards the pending callback. Android
+   controls the system dialog and may still retain a grant.
+3. Check the displayed parameters and choose **Open device … · port …**.
+   Ports are numbered from one on screen. Unsupported settings fail without
+   silently substituting defaults. A busy port can be retried after release.
+4. Use **Cancel opening** or **Close port**. Switching tabs or rotating keeps
+   the session. A profile change, permission loss detected on refresh, unplug
+   or destruction of the owner ends it. Recheck access and select a port
+   explicitly after reconnecting. Android may still remember a permission.
+   The app never sends data automatically or reconnects on its own.
+
+The ten-second open timeout cancels the request. An in-progress blocking
+driver call must return before cleanup can finish. Late handles are closed.
+The internal byte API accepts 1–4096 bytes and a 1–5000 ms timeout. Reads
+accumulate fragments under one deadline and fail closed on incomplete input.
+The current UI opens and closes only. No Hamlib commands use the port yet.
 
 ## Discovery and permission
 
@@ -29,10 +56,9 @@ included in APK assets and linked in [third-party notices](../THIRD_PARTY_NOTICE
 Descriptor discovery and permission handling use no native driver. A separate
 source-built Hamlib library now exposes a model catalog and software-only Dummy
 check; it does not consume these USB grants or open ports. See [the Hamlib guide](HAMLIB.md).
-Hamlib is the selected protocol direction; the Android USB serial bridge and
-actual radio operations still require implementation and physical tests.
+A native Hamlib bridge and physical tests are still pending.
 [Operating profiles](OPERATING_PROFILES.md) can save a Hamlib model/version and
-serial preferences, but do not bind an adapter or open a port.
+serial preferences. Saving never binds an adapter or opens a port.
 The FT8 DSP library remains separate from CAT.
 
 Use only the default prober's recognized devices. Do not force an unknown device
@@ -64,14 +90,28 @@ When a data/OTG adapter and serial interface are available:
    chipset, VID/PID, driver and port count. Verify it against the actual hardware.
 2. Tap **Request USB permission** for one interface. Deny the Android prompt:
    the app should show denial and allow retry. Retry and grant: it should show
-   access granted while still reporting that radio connection is unimplemented.
+   access granted without opening a port.
 3. Detach while a permission prompt is pending; dismiss it and confirm the device
    disappears. Reattach and ensure the old callback cannot grant access to a new
    request. Rotate during a prompt and verify the result reaches the retained owner.
 4. If available, attach two adapters with the same VID/PID and verify permission
    state belongs to the selected device only. Test a non-serial USB device as well.
-5. No serial output, RTS/DTR changes or CAT/PTT commands should occur. Discovery never
-   opens a serial port.
+5. With a suitable test adapter, open each port separately, close and reopen.
+   Check denial, busy port, unsupported parameters and unplug during opening
+   and after success. No reconnect, automatic data or CAT/PTT command is expected.
+
+With the matching debug and test APKs installed, run the isolated Android check.
+It scans the actual inventory, then uses a simulated two-port adapter and two
+loopback sockets for permission, busy retry, fragmented reads, close and detach.
+It never requests real USB access or opens a physical interface.
+
+```sh
+timeout 120 adb shell am instrument -w -e scenario usb-serial -e preview_run local \
+  net.vash.ft8cbdroid.test/net.vash.ft8cbdroid.validation.WaveformPhoneChecks
+adb exec-out run-as net.vash.ft8cbdroid cat cache/usb-serial-report.json
+```
+
+Check for instrumentation code -1 and a matching run with result PASS.
 
 Automated JVM tests cover permission-state isolation, retry, duplicate-request
 blocking, removal, replacement, revocation and ViewModel cleanup. They do not test
@@ -87,8 +127,8 @@ backend and physical validation with a documented phone/radio/cable setup:
 - Choose the pinned Hamlib model ID and actual radio serial settings, interface
   and port. Define frequency/status fixtures and keep upstream driver declarations
   distinct from verified Android operations.
-- Implement open/read/close behind the radio contracts, with bounded I/O, detach
-  recovery and all advertised write/PTT capabilities disabled for the read-only PR.
+- Connect the selected Hamlib backend to the serial transport for read-only
+  operations. Keep tuning and PTT disabled until separately implemented.
 - Verify permission, connection, identity/frequency read, repeated reconnect and
   unplug with the documented phone/radio/cable. Keep CAT and USB audio separate.
 

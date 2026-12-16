@@ -58,6 +58,8 @@ import net.vash.ft8cbdroid.core.message.EncodingMode
 import net.vash.ft8cbdroid.core.Ft8Payload77
 import net.vash.ft8cbdroid.core.Ft8DecodeProfile
 import net.vash.ft8cbdroid.core.StationIdentity
+import net.vash.ft8cbdroid.usb.PortState
+import net.vash.ft8cbdroid.core.UsbRadioConfig
 import net.vash.ft8cbdroid.usb.UsbPanel
 import net.vash.ft8cbdroid.usb.UsbInventoryState
 import net.vash.ft8cbdroid.usb.UsbViewModel
@@ -121,7 +123,7 @@ class MainActivity : ComponentActivity() {
         val chat = ViewModelProvider(this, ChatViewModel.factory(stationViewModel.uiState,
             ChatPreferencesRepository(applicationContext.chatPreferences)))[ChatViewModel::class.java]
         lanViewModel = receiveRuntime.lan
-        val usbViewModel = ViewModelProvider(this, UsbViewModel.factory(applicationContext))[UsbViewModel::class.java]
+        val usbViewModel = ViewModelProvider(this, UsbViewModel.factory(applicationContext, receiveRuntime.profiles.uiState))[UsbViewModel::class.java]
         val hamlibViewModel = ViewModelProvider(this)[HamlibViewModel::class.java]
         val hashViewModel = ViewModelProvider(this)[HashSessionViewModel::class.java]
         recordedSlotViewModel = ViewModelProvider(this, RecordedSlotViewModel.factory(contentResolver))[RecordedSlotViewModel::class.java]
@@ -175,6 +177,7 @@ class MainActivity : ComponentActivity() {
             }
             val receiveSession by receiveRuntime.session.uiState.collectAsStateWithLifecycle()
             val profiles by profilesViewModel.uiState.collectAsStateWithLifecycle()
+            val serial by usbViewModel.serial.collectAsStateWithLifecycle()
             val usb by usbViewModel.uiState.collectAsStateWithLifecycle()
             val hamlib by hamlibViewModel.uiState.collectAsStateWithLifecycle()
             val station by stationViewModel.uiState.collectAsStateWithLifecycle()
@@ -241,6 +244,10 @@ class MainActivity : ComponentActivity() {
                     profilesViewModel::apply, profilesViewModel::delete, profilesViewModel::load,
                     profilesViewModel::loadModels, profilesViewModel::query, profilesViewModel::chooseModel) },
                 usb = usb,
+                serial = serial,
+                onOpenPort = usbViewModel::open,
+                onClosePort = usbViewModel::closePort,
+                onCancelPermission = usbViewModel::cancelPermission,
                 hamlib = hamlib,
                 onLoadHamlib = hamlibViewModel::load,
                 onHamlibQuery = hamlibViewModel::query,
@@ -355,6 +362,10 @@ fun EightCbApp(
     onSourceChange: (OperatingSource) -> Unit = {},
     lan: LanUiState = LanUiState(),
     usb: UsbInventoryState = UsbInventoryState(),
+    serial: PortState = PortState(),
+    onOpenPort: (UsbRadioConfig) -> Unit = {},
+    onClosePort: () -> Unit = {},
+    onCancelPermission: () -> Unit = {},
     hamlib: HamlibUiState = HamlibUiState(),
     onLoadHamlib: () -> Unit = {},
     onHamlibQuery: (String) -> Unit = {},
@@ -490,7 +501,7 @@ fun EightCbApp(
                                 onStartLan, onStopLan, onReplayLan, onClearLan)
                             AppDestination.USB -> {
                                 HamlibPanel(hamlib, onLoadHamlib, onHamlibQuery, onHamlibSelect, onHamlibDummy, onCancelHamlib)
-                                UsbPanel(usb, onRefreshUsb, onUsbPermission)
+                                UsbPanel(usb, profiles, serial, onRefreshUsb, onUsbPermission, onCancelPermission, onOpenPort, onClosePort)
                             }
                             AppDestination.CAPTURE -> {
                                 CapturePanel(if (profiles.ready) capture else capture.copy(selectedId = null), onSelectInput, onStartCapture, onStopCapture, onSaveCapture,

@@ -51,7 +51,7 @@ fun ProfilesPanel(state: ProfilesUiState, onEdit: (ProfileDraft) -> Unit, onSele
     Text("CAT backend: ${if (p.radio == null) "none" else "Hamlib"}")
     if (p.mode == ConnectionMode.USB_CAT || p.radio != null) {
         Text(p.radio?.let { "${it.label} · #${it.id} · ${it.version}" } ?: "No radio model selected")
-        Text("CAT connection and physical radio control are not implemented. Catalog entries are not tested compatibility.", style = MaterialTheme.typography.bodySmall)
+        Text("After applying, select a serial port in USB / CAT. Radio control is unavailable. Catalog entries are unverified.", style = MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick = onLoadModels, enabled = enabled) { Text("Load radio models") }
         state.catalog?.let {
             OutlinedTextField(state.query, onQuery, label = { Text("Find radio model or ID") }, singleLine = true,

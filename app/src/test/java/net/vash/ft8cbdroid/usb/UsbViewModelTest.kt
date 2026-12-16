@@ -4,28 +4,117 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.*
+import net.vash.ft8cbdroid.core.*
+import net.vash.ft8cbdroid.core.profile.*
+import net.vash.ft8cbdroid.profile.ProfilesUiState
+import org.junit.*
 import org.junit.Assert.*
-import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class UsbViewModelTest {
+    private val grant = UsbDeviceInfo("second", 9, 1, 2, "Dual", 2, UsbAccess.GRANTED)
+    private val profile = OperatingProfile(mode = ConnectionMode.USB_CAT,
+        radio = HamlibModelRef(9, "test", "Fixture"), serial = SerialSettings(38400))
+    private val profiles = MutableStateFlow(ProfilesUiState(applied = profile, busy = false))
+    private val inventory = FakeInventory()
+    private val store = ViewModelStore()
+    private val opens = mutableListOf<UsbRadioConfig>()
+    private var closes = 0
+    private val radio = SerialRadioController({
+        opens.add(it)
+        object : SerialPort {
+            override fun read(buffer: ByteArray, timeoutMs: Int): Int = error("Unexpected read")
+            override fun write(bytes: ByteArray, timeoutMs: Int) = error("Unexpected write")
+            override fun close() { closes++ }
+        }
+    }, Dispatchers.Unconfined)
+    private val factory = viewModelFactory { initializer { UsbViewModel(inventory, radio, profiles) } }
+    private val model get() = ViewModelProvider(store, factory)[UsbViewModel::class.java]
+    private val endpoint get() = requireNotNull(grant.endpoint(1, profiles.value))
+    private fun attach(vararg devices: UsbDeviceInfo) {
+        inventory.state.value = UsbInventoryState(true, true, devices.toList())
+    }
+
+    @Before fun setup() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    @After fun cleanup() { store.clear(); Dispatchers.resetMain() }
+
     @Test fun requiresExplicitActionsAndReleasesInventoryWithOwner() {
-        val inventory = FakeInventory()
-        val store = ViewModelStore()
-        val factory = viewModelFactory { initializer { UsbViewModel(inventory) } }
-        val model = ViewModelProvider(store, factory)[UsbViewModel::class.java]
+        val retained = model
         assertEquals(0, inventory.scans)
         assertNull(inventory.requested)
-        model.refresh()
+        retained.refresh()
         assertEquals(1, inventory.scans)
-        model.requestPermission("selected-device")
+        retained.requestPermission("selected-device")
         assertEquals("selected-device", inventory.requested)
-        inventory.state.value = UsbInventoryState(hostAvailable = true, scanned = true)
-        assertTrue(model.uiState.value.scanned)
-        assertSame(model, ViewModelProvider(store, factory)[UsbViewModel::class.java])
-        assertEquals(0, inventory.closes)
+        attach(grant)
+        assertTrue(retained.uiState.value.scanned)
+        assertSame(retained, model)
+        assertTrue(opens.isEmpty())
+        retained.open(endpoint)
+        assertEquals(PortPhase.OPEN, retained.serial.value.phase)
         store.clear()
         assertEquals(1, inventory.closes)
+        assertEquals(1, closes)
+    }
+
+    @Test fun exactPortRequiresCurrentGrantAndAppliedSettings() {
+        val expected = endpoint
+        assertNull(grant.endpoint(2, profiles.value))
+        assertNull(grant.endpoint(0, ProfilesUiState(applied = OperatingProfile(), busy = false)))
+        for (invalid in listOf(grant.copy(access = UsbAccess.DENIED), grant.copy(deviceId = 12),
+            grant.copy(driver = null), grant.copy(portCount = 1), grant.copy(productId = 3))) {
+            attach(invalid)
+            model.open(expected)
+        }
+        attach(grant.copy(key = "first", deviceId = 8), grant)
+        model.open(expected.copy(settings = SerialSettings()))
+        assertTrue(opens.isEmpty())
+        model.open(expected)
+        model.open(expected)
+        assertEquals(listOf(expected), opens)
+        assertEquals(38400, opens.single().settings.baud)
+        model.closePort()
+        assertEquals(1, closes)
+    }
+
+    @Test fun detachRevocationAndProfileChangesNeedExplicitReopen() {
+        attach(grant)
+        model.open(endpoint)
+        attach()
+        assertEquals(1, closes)
+        attach(grant.copy(access = UsbAccess.NOT_REQUESTED))
+        model.open(endpoint)
+        attach(grant)
+        assertEquals(1, opens.size)
+        model.open(endpoint)
+        attach(grant.copy(access = UsbAccess.DENIED))
+        assertEquals(2, closes)
+        attach(grant)
+        model.open(endpoint)
+        profiles.value = profiles.value.copy(revision = 2)
+        assertEquals(3, closes)
+        assertEquals(PortPhase.CLOSED, model.serial.value.phase)
+        assertEquals(3, opens.size)
+    }
+
+    @Test fun cancellationAndTimeoutDoNotReopen() = runTest {
+        val stalled = object : RadioController by radio {
+            override suspend fun connect(config: UsbRadioConfig): BackendResult = awaitCancellation()
+        }
+        val vm = UsbViewModel(inventory, stalled, profiles)
+        attach(grant)
+        vm.open(endpoint)
+        assertEquals(PortPhase.OPENING, vm.serial.value.phase)
+        vm.closePort()
+        assertEquals(PortPhase.CLOSED, vm.serial.value.phase)
+        vm.open(endpoint)
+        advanceTimeBy(10_001)
+        assertEquals(PortPhase.CLOSED, vm.serial.value.phase)
+        assertTrue(vm.serial.value.notice!!.contains("timed out"))
+        assertTrue(opens.isEmpty())
     }
 
     private class FakeInventory : UsbInventory {
@@ -35,6 +124,7 @@ class UsbViewModelTest {
         var requested: String? = null
         override fun refresh() { scans++ }
         override fun requestPermission(key: String) { requested = key }
+        override fun cancelRequest() = Unit
         override fun close() { closes++ }
     }
 }

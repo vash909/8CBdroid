@@ -6,13 +6,43 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import java.util.Locale
+import net.vash.ft8cbdroid.core.ConnectionMode
+import net.vash.ft8cbdroid.core.UsbRadioConfig
+import net.vash.ft8cbdroid.profile.ProfilesUiState
 
 @Composable
-fun UsbPanel(state: UsbInventoryState, onRefresh: () -> Unit, onPermission: (String) -> Unit) {
+fun UsbPanel(state: UsbInventoryState, profiles: ProfilesUiState, serial: PortState,
+    onRefresh: () -> Unit, onPermission: (String) -> Unit, onCancel: () -> Unit,
+    onOpen: (UsbRadioConfig) -> Unit, onClose: () -> Unit) {
+    val idle = serial.phase == PortPhase.CLOSED
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("USB OTG / CAT", style = MaterialTheme.typography.titleMedium)
-            Text("Find USB interfaces and grant access. Radio CAT commands, frequency readout, PTT and USB audio are not implemented yet.")
+            Text("Experimental · hardware unverified", color = MaterialTheme.colorScheme.primary)
+            Text("Serial transport only. No CAT commands, PTT or USB audio.")
+            val profile = profiles.applied?.takeIf { profiles.ready && it.mode == ConnectionMode.USB_CAT }
+            if (profile == null) {
+                Text("Apply a USB CAT profile in Operating profiles to enable port selection.")
+            } else {
+                val settings = profile.serial
+                Text("${profile.name} · ${settings.baud} baud · ${settings.dataBits} data bits · " +
+                    "${settings.parity} parity · ${settings.stopBits} stop bits · flow ${settings.flow.name.replace('_', '/')}")
+                Text("Opening a port can change adapter control lines. Check your wiring before opening.")
+            }
+            serial.config?.let { config ->
+                Text("Device ${config.deviceId} · port ${config.port + 1}")
+                when (serial.phase) {
+                    PortPhase.OPENING -> OutlinedButton(onClick = onClose) { Text("Cancel opening") }
+                    PortPhase.OPEN -> {
+                        Text("Serial port open · radio unverified")
+                        Button(onClick = onClose) { Text("Close port") }
+                    }
+                    PortPhase.CLOSING -> Text("Closing port…")
+                    PortPhase.CLOSED -> Unit
+                }
+            }
+            serial.notice?.let { Text(it) }
+            if (state.pendingKey != null) OutlinedButton(onClick = onCancel) { Text("Cancel permission request") }
             if (!state.hostAvailable) Text("USB host mode is unavailable on this device.")
             OutlinedButton(onClick = onRefresh, enabled = state.hostAvailable) { Text("Find USB devices") }
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -28,16 +58,25 @@ fun UsbPanel(state: UsbInventoryState, onRefresh: () -> Unit, onPermission: (Str
                 Text(when (device.access) {
                     UsbAccess.NOT_REQUESTED -> "USB access not requested"
                     UsbAccess.REQUESTING -> "Waiting for USB permission…"
-                    UsbAccess.GRANTED -> "USB access granted; radio connection is not implemented"
+                    UsbAccess.GRANTED -> "USB access granted"
                     UsbAccess.DENIED -> "USB access denied. You can request it again."
                 })
+                if (idle && state.error == null && state.pendingKey == null) {
+                    repeat(device.portCount) { index ->
+                        device.endpoint(index, profiles)?.let { endpoint ->
+                            OutlinedButton(onClick = { onOpen(endpoint) }) {
+                                Text("Open device ${device.deviceId} · port ${index + 1}")
+                            }
+                        }
+                    }
+                }
                 if (device.serialRecognized && device.access != UsbAccess.GRANTED) {
-                    OutlinedButton(onClick = { onPermission(device.key) }, enabled = state.pendingKey == null) {
+                    OutlinedButton(onClick = { onPermission(device.key) }, enabled = idle && state.pendingKey == null) {
                         Text(if (device.access == UsbAccess.DENIED) "Retry USB permission" else "Request USB permission")
                     }
                 }
             }
-            Text("A recognized serial chip does not identify the radio or confirm CAT compatibility. No port is opened and no command is sent.",
+            Text("A recognized serial chip does not identify the radio or confirm CAT compatibility. Access alone never opens a port.",
                 style = MaterialTheme.typography.bodySmall)
         }
     }

@@ -31,6 +31,7 @@ interface UsbInventory : Closeable {
     val state: StateFlow<UsbInventoryState>
     fun refresh()
     fun requestPermission(key: String)
+    fun cancelRequest()
 }
 
 /** Main-thread session state; no USB operations or Android dependencies. */
@@ -63,6 +64,13 @@ internal class UsbInventorySession(hostAvailable: Boolean) {
         mutableState.value = current.copy(pendingKey = key, error = null,
             devices = current.devices.map { if (it.key == key) it.copy(access = UsbAccess.REQUESTING) else it })
         return true
+    }
+
+    fun cancelRequest() {
+        val current = state.value
+        mutableState.value = current.copy(pendingKey = null, devices = current.devices.map {
+            if (it.access == UsbAccess.REQUESTING) it.copy(access = UsbAccess.NOT_REQUESTED) else it
+        })
     }
 
     fun completeRequest(key: String, granted: Boolean) {
