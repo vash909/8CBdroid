@@ -4,6 +4,8 @@ import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.charset.CharacterCodingException
+import java.time.Instant
 
 /** Qt-compatible UDP wire codec. Unknown types and trailing fields are ignored. */
 object WsjtCbProtocol {
@@ -86,6 +88,30 @@ object WsjtCbProtocol {
         ) : Message
         data class Status(override val header: Header, val status: DesktopStatus) : Message
         data class Decode(override val header: Header, val decode: LanDecode) : Message
+        data class QsoLogged(
+            override val header: Header,
+            val timeOff: Instant,
+            val dxCall: String,
+            val dxGrid: String?,
+            val frequencyHz: Long,
+            val mode: String,
+            val reportSent: String?,
+            val reportReceived: String?,
+            val txPower: String?,
+            val comments: String?,
+            val name: String?,
+            val timeOn: Instant?,
+            val operatorCall: String?,
+            val myCall: String?,
+            val myGrid: String?,
+            val exchangeSent: String?,
+            val exchangeReceived: String?,
+            val propagationMode: String?,
+            val satellite: String?,
+            val satelliteMode: String?,
+            val rxFrequency: String?,
+        ) : Message
+        data class LoggedAdif(override val header: Header, val text: String) : Message
         data class Clear(override val header: Header) : Message
         data class Close(override val header: Header) : Message
         data class Unsupported(override val header: Header) : Message
@@ -124,6 +150,8 @@ object WsjtCbProtocol {
                 lowConfidence = input.optionalBoolean(),
                 offAir = input.optionalBoolean(),
             ))
+            Type.QSO_LOGGED -> input.qsoLogged(header)
+            Type.LOGGED_ADIF -> Message.LoggedAdif(header, input.requiredText())
             Type.CLEAR -> Message.Clear(header)
             Type.CLOSE -> Message.Close(header)
             else -> Message.Unsupported(header)
@@ -162,12 +190,53 @@ object WsjtCbProtocol {
                 else -> throw IllegalArgumentException("Invalid Qt boolean")
             }
         }
-        fun string(): String? {
+        fun string(strict: Boolean = false): String? {
             val length = uint32()
             if (length == 0xffffffffL) return null
             require(length <= remaining.toLong()) { "Invalid string length" }
-            return ByteArray(length.toInt()).also(input::get).toString(Charsets.UTF_8)
+            val bytes = ByteArray(length.toInt()).also(input::get)
+            if (!strict) return bytes.toString(Charsets.UTF_8)
+            return try {
+                Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString()
+            } catch (error: CharacterCodingException) {
+                throw IllegalArgumentException("Invalid UTF-8 field", error)
+            }
         }
+        fun requiredText(): String = requireNotNull(string(strict = true)).also {
+            require(it.isNotBlank()) { "Missing desktop log field" }
+        }
+
+        // Both Qt_5_2 and Qt_5_4 serialize Julian day, milliseconds of day and time spec.
+        private fun dateTime(): Instant {
+            require(remaining >= 13) { "Truncated QDateTime" }
+            val day = input.long
+            require(day in 1_721_426L..5_373_484L) { "Date outside years 1–9999" }
+            val millis = requireNotNull(time()) { "Missing log time" }
+            val offsetSeconds = when (input.get().toInt()) {
+                1 -> 0 // UTC
+                2 -> int32().also { require(it in -50_400..50_400) { "Invalid UTC offset" } }
+                else -> throw IllegalArgumentException("Expected UTC or a fixed UTC offset")
+            }
+            return Instant.ofEpochMilli((day - 2_440_588L) * 86_400_000L + millis - offsetSeconds * 1000L)
+        }
+
+        private fun trailingText(): String? = if (remaining == 0) null else string(strict = true)
+
+        fun qsoLogged(header: Header): Message.QsoLogged {
+            val off = dateTime()
+            return Message.QsoLogged(
+                header = header, timeOff = off, dxCall = requiredText(), dxGrid = string(strict = true),
+                frequencyHz = frequency().also { require(it > 0) }, mode = requiredText(),
+                reportSent = string(strict = true), reportReceived = string(strict = true), txPower = string(strict = true),
+                comments = string(strict = true), name = string(strict = true),
+                timeOn = if (remaining == 0) null else dateTime().also { require(it <= off) },
+                operatorCall = trailingText(), myCall = trailingText(), myGrid = trailingText(),
+                exchangeSent = trailingText(), exchangeReceived = trailingText(),
+                propagationMode = trailingText(), satellite = trailingText(),
+                satelliteMode = trailingText(), rxFrequency = trailingText(),
+            )
+        }
+
         fun optionalString(): String = if (remaining == 0) "" else string().orEmpty()
         fun optionalBoolean(): Boolean = if (remaining == 0) false else boolean()
     }
@@ -198,4 +267,5 @@ interface WsjtCbBridge : java.io.Closeable {
     suspend fun stop()
     suspend fun requestReplay(): net.vash.ft8cbdroid.core.BackendResult
     fun clearDecodes()
+    fun selectLogSource(peer: DesktopPeer, enabled: Boolean)
 }

@@ -217,6 +217,7 @@ class LanViewModelTest {
             replayGate?.await()
             return if (failReplay) BackendResult.Unavailable("Replay unavailable") else BackendResult.Success
         }
+        override fun selectLogSource(peer: net.vash.ft8cbdroid.protocol.DesktopPeer, enabled: Boolean) = Unit
         override fun clearDecodes() { state.value = state.value.copy(decodes = emptyList()) }
         override fun close() { closes++; state.value = LanState() }
     }

@@ -9,7 +9,8 @@ and historical observations. It is not release qualification.
 | Area | Implementation | Evidence / remaining boundary |
 | --- | --- | --- |
 | Station settings | Persistent callsign and locator, explicit save/read errors. | JVM persistence tests and phone reopening. Operating profiles and NTP/GPS preferences have separate persistence coverage. |
-| LAN | Heartbeat/status, live/replayed decodes, bounded history and explicit Replay/Clear. | Wire/loopback/ViewModel tests and accepted LAN changes. Full desktop log/command integration is absent. |
+| Chat | Explicit TLS connection to Azzurra and a fixed public channel with station-derived nicknames. | JVM tests cover identity, framing, rejection, loopback and session isolation. See [Chat checks](#chat-checks). |
+| LAN | Heartbeat/status, live/replayed decodes, bounded history and explicit Replay/Clear. | Wire/loopback/ViewModel tests and accepted LAN changes. [Desktop log review](WSJT_CB_INTEGRATION.md#review-desktop-contacts) uses a scripted UDP sender. Remote TX remains unavailable. |
 | USB discovery | Device descriptors, recognized serial drivers and explicit Android permission requests. | Permission-state JVM coverage; actual OTG/CAT/radio interoperability remains unverified. |
 | CB codec and hash sessions | Stateless packing/unpacking plus isolated, bounded RX hash learning with explicit ambiguity. | Desktop-derived JVM/phone fixtures. Full decoder plausibility and QSO admission are separate concerns. |
 | Generated audio file | Message-to-PCM and Android WAV export. | Independent channel fixtures and A51 generation/export; speaker playback and scheduling are qualified separately below. |
@@ -21,7 +22,7 @@ and historical observations. It is not release qualification.
 | Live local reception | Automatic complete-slot decoding, bounded work/history and per-run CB hash learning. | R12 desktop-speaker to A51-microphone reception plus real UI/lifecycle checks below. RX and explicitly started TX/AutoSeq use the operating service; see continuous-session checks below. |
 | Spectrum and waterfall | 2 Hz microphone display, 96-row history, zoom/pan, independent RX/TX selection and decoded-frequency markers. | A51 physical-tone, acoustic FT8 and UI checks below. Cursors do not filter, tune or transmit. |
 | CB operating context | Offline division/country labels and receive filters for local/LAN activity. | 350 pinned divisions and 1,249 original C++ lookup comparisons; message/filter tests and a short physical acoustic/UDP UI regression described in [the guide](CB_OPERATING_CONTEXT.md). Worked uses saved local contacts. |
-| ADIF files and complete log backup | Reviewed ADI import/export/share, non-destructive merge and full pending/saved backup. | [Pinned desktop ADIF methods and real-device checks](ADIF.md#reproduce-the-compatibility-check); no desktop LAN log events. |
+| ADIF files and complete log backup | Reviewed ADI import/export/share, non-destructive merge and full pending/saved backup. | [Pinned desktop ADIF methods and real-device checks](ADIF.md#reproduce-the-compatibility-check). |
 | Session diagnostics | Explicit bounded private reports, atomic checkpoints, export and deletion. | UI/file/recovery checks and 15-minute actual RX on A51/S25 FE; see current qualification below. |
 | Local QSO log | Durable completion candidates, reviewed/manual/imported contacts, edit/search and Worked history. | Domain/ViewModel tests and [real SQLite/acoustic/UI reproduction](LOGBOOK.md#reproduce-checks); feature PR records the exact tested CI/device. No CAT readback or RF confirmation is inferred. |
 
@@ -516,7 +517,7 @@ PR; synthetic callback traces alone do not qualify physical integration.
 - Physical OTG permission/detach, a documented radio/CAT connection, USB audio,
   CAT/PTT and actual radio/RF observations. Radio VOX is operator-configured. Bench speaker scheduling
   and phone audio recovery are covered separately above.
-- Desktop LAN TX and QSO/LoggedADIF event integration; physical logging/automation
+- Desktop LAN TX and live desktop interoperability checks, physical logging/automation
   through future CAT/USB backends. Local acoustic AutoSeq/logging and file-based
   ADIF exchange have separate completed qualification.
 
@@ -631,3 +632,35 @@ headless completion staging. Match the successful CI APKs to the tested commit,
 independently decode and measure the physical recordings, and record exact device
 results in the feature PR. Prior foreground cancellation evidence remains
 historical; it does not assert that navigation cancels current operating output.
+
+## Chat checks
+
+Run `./gradlew --no-daemon :protocol:irc:test :app:testDebugUnitTest`.
+The IRC loopback test exercises the real socket reader and writer on a local
+connection. It never uses the public service. The Android instrumentation
+scenario `chat-ui` checks the offline tab, missing station, nickname collision,
+rules acceptance, manual retry, send and receive, muting, incoming messages
+while on Operate, saved identity change and session clearing with
+an isolated station and a scripted chat backend.
+
+For a controlled TLS check install the matching debug and instrumentation
+APKs on an unlocked test phone. With Python 3, OpenSSL and ADB on the path,
+run `python3 scripts/check_chat_phone.py`. Select the device via `ANDROID_SERIAL`
+if needed. This stops the debug app, uses a temporary ADB reverse mapping
+and runs `chat-recovery` against a loopback server. The test trusts an ephemeral
+CA in its own TLS context. Private keys remain in a temporary directory on the
+computer. The test covers registration, PING/PONG, a dropped socket,
+rejoin while viewing Operate, ignored traffic, no resend, kick, rejection of a
+wrong hostname and unknown issuer, and explicit retry cancellation. It checks
+that the LAN listener remains active and the log snapshot stays unchanged.
+A second local TLS client exercises a nickname collision, a message report
+and a 250-message burst after blocking. The phone checks the recipient and
+encoded mail draft, both report scopes and cancellation using an intercepted
+email action. No email leaves the test device. JVM tests reopen the private
+preference store and check failed writes.
+
+The separate `chat-live` scenario connects to Azzurra and joins `#xzgroup` under
+a synthetic test nickname, making the test connection visible to the network
+and channel. Run only with permission. It sends no channel messages and
+disconnects after checking the join. These scenarios leave saved Station data intact.
+Live moderation, report delivery and public chat delivery require separate checks.

@@ -15,6 +15,59 @@ import org.junit.Test
 
 class UdpWsjtCbBridgeTest {
     private val loopback = InetAddress.getByName("127.0.0.1")
+    @Test fun desktopSelectionIsExplicitAndExpiresWithThePeer() = runBlocking<Unit> {
+        withListener { bridge, port ->
+            desktop().use { sender ->
+                sender.send(port, DesktopFixtures.heartbeat)
+                sender.reply()
+                val event = DesktopFixtures.logPackets.getValue("2-5")
+                sender.send(port, event)
+                sender.send(port, DesktopFixtures.status)
+                val peer = awaitState(bridge) { it.status != null }.peer!!
+                bridge.selectLogSource(peer.copy(instanceId = "wrong"), true)
+                assertNull(bridge.state.value.inbox)
+                bridge.selectLogSource(peer, true)
+                desktop().use { it.send(port, event) }
+                sender.send(port, event.clone().also { it[16] = 65 })
+                sender.send(port, DesktopFixtures.decode)
+                assertTrue(awaitState(bridge) { it.decodes.isNotEmpty() }.inbox!!.contacts.isEmpty())
+                DesktopFixtures.logPackets.values.forEach { sender.send(port, it) }
+                sender.send(port, DesktopFixtures.clear)
+                val inbox = awaitState(bridge) { it.decodes.isEmpty() }.inbox!!
+                assertEquals(2, inbox.contacts.single().sources.size)
+                bridge.selectLogSource(peer, false)
+                assertNull(bridge.state.value.inbox)
+                bridge.selectLogSource(peer, true)
+                sender.send(port, DesktopFixtures.close)
+                assertNull(awaitState(bridge) { it.peer == null }.inbox)
+                sender.send(port, DesktopFixtures.heartbeat)
+                assertNull(awaitState(bridge) { it.peer != null }.inbox)
+            }
+        }
+    }
+
+
+    @Test fun desktopLogTrafficDoesNotSelectAPeerOrPolluteDecodes() = runBlocking<Unit> {
+        withListener { bridge, port ->
+            desktop().use { other ->
+                desktop().use { sender ->
+                    val logs = DesktopFixtures.logPackets.values
+                    logs.forEach { other.send(port, it) }
+                    sender.send(port, DesktopFixtures.heartbeat)
+                    sender.reply()
+                    logs.forEach {
+                        sender.send(port, it)
+                        sender.send(port, it.copyOf(it.size - 1))
+                    }
+                    sender.send(port, DesktopFixtures.status)
+                    val state = awaitState(bridge) { it.status != null }
+                    assertEquals(sender.localPort, state.peer!!.port)
+                    assertTrue(state.decodes.isEmpty())
+                    assertNull(state.error)
+                }
+            }
+        }
+    }
 
     @Test fun repliesToEphemeralSourcePortAndReceivesStatus() = runBlocking<Unit> {
         withListener { bridge, port ->

@@ -15,11 +15,13 @@ The durable [logbook](docs/LOGBOOK.md) supports completion reviews, manual and
 imported contacts, editing, search and Worked filtering.
 [ADIF import/export/share and full log backups](docs/ADIF.md) use Android's file
 picker with explicit duplicate review. A separate LAN source monitors desktop
-status and decodes. Named operating profiles and optional private diagnostic
+status and decodes. In **Logbook**, select the connected desktop to
+[preview and import FT8 contacts](docs/WSJT_CB_INTEGRATION.md#review-desktop-contacts).
+Only an explicit confirmation saves a contact. Named operating profiles and optional private diagnostic
 reports are also available.
 
 Radio dial, mode, levels and VOX are configured by the operator. CAT/PTT,
-qualified USB audio and desktop LAN TX/log events remain unimplemented. USB
+qualified USB audio and desktop LAN TX remain unimplemented. USB
 discovery and the Hamlib catalog/Dummy check do not establish hardware support.
 Completed audio or a saved log entry does not independently confirm RF transmission.
 
@@ -30,7 +32,7 @@ Completed audio or a saved log entry does not independently confirm RF transmiss
 | **Operate** | Local or LAN activity, CB country labels, All/CQ/To-me/Worked filters, compact waterfall, RX-frequency highlights, peer/messages, hold-to-answer, manual one-slot sends and acoustic AutoSeq. | Holding a fresh local station starts Auto answer. Sending requires measured time, speaker calibration and active built-in FT8 RX. LAN remains read-only and carries no audio. |
 | **Logbook** | Durable pending reviews, saved/manual/imported FT8 contacts, edit/search, ADIF exchange and full saved/pending backup/restore. Accessible from Operate and Settings. | A completed local exchange needs operator review. Imports never overwrite existing entries; possible duplicates need explicit selection. |
 | **Settings** | Station, operating profiles, source/decoder selection, NTP/GPS, LAN, USB inventory/Hamlib diagnostics, microphone/message/WAV tools and session diagnostics. | Radio and USB hardware backends remain unavailable. Recorded WAV import requires 15 seconds, mono PCM16, 12 kHz, at most 1 MiB. |
-| **Chat** | Placeholder for future operator chat. | No chat backend, account or message sending. |
+| **Chat** | [Public operator chat](docs/INTERFACE.md#chat) in `#xzgroup` on Azzurra over TLS. | Accept the [rules](docs/CHAT_MODERATION.md) before connecting. Mute or block nicknames and review a user or message report before sending it by email. |
 
 ## Try the current app
 

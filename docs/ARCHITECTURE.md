@@ -11,8 +11,19 @@ Settings owns configuration/tool pages. `ReceiveRuntime` holds the process-local
 capture, clock, station, profile, LAN, manual operating and logbook graph outside Activity stores; `ReceiveService`
 owns explicit active reception and authorized operating output, with a foreground
 notification and Stop controls. Navigation,
-rotation, background and screen-off observe the same session. The Chat page
-performs no chat networking, while an already started receiver can continue.
+rotation, background and screen-off observe the same session. The Activity-scoped
+`ChatViewModel` observes saved Station state independently of the receiver.
+It retains a bounded in-memory conversation across navigation and rotation.
+Explicit Connect starts one session with at most three retries. Each attempt
+checks the saved identity, opens a new TLS socket, waits for welcome before
+joining and waits for channel membership before allowing sends. Each socket
+owns its own outbound queue. Disconnect and station changes invalidate the
+retry timer and late callbacks. Chat has no logbook or radio write path.
+A dedicated preferences DataStore holds the rules version and blocked nickname
+keys. Mutes and transcript entries are session-only. The UI limits pending
+message callbacks and visible history to 150 each. Under overload additional
+messages may be dropped. Session control events bypass this limit. Reporting
+creates an email draft only after the user previews the selected fields.
 ManualOperatingViewModel freezes one explicit CB message and owns
 one scheduled speaker send, using the same retained PhoneAudioCoordinator as
 Message tools. Protocol templates/peer selection and QSO admission/advice live in core; Android output and
@@ -34,6 +45,8 @@ app (Compose, ViewModels, DataStore, Android USB/document access)
  │    └── core
  ├── dsp:ft8 (NativeFt8Engine + JNI bridge)
  │    └── core
+ ├── protocol:irc (fixed Azzurra channel, registration, TLS and message framing)
+ │    └── core
  ├── protocol:ntp (SNTP wire validation, bounded DNS/UDP backend)
  │    └── core
  └── protocol:wsjtcb (wire codec, UDP listener and peer state)
@@ -44,7 +57,7 @@ engineprobe (separate development APK; offline and explicit acoustic entry point
 reference/wsjtcb (host-only original sources, adapters and expected fixtures)
 ```
 
-`core`, `protocol:ntp` and `protocol:wsjtcb` are Kotlin/JVM modules, testable
+`core`, `protocol:ntp`, `protocol:irc` and `protocol:wsjtcb` are Kotlin/JVM modules, testable
 without Android. The Android native library is built from source through `dsp:ft8`;
 Fortran, Qt and Boost are host reference-test dependencies, not APK runtimes.
 Main-app packages exclude the reference corpus. The separate probe packages test
@@ -58,7 +71,7 @@ uses microphone permission only when explicitly invoked. Neither uses USB/networ
 | Saved operating profiles | `ProfilesViewModel` / DataStore / pure JVM profile codec | Bounded versioned configuration; no device IDs or sessions. Startup/apply joins receiver cleanup and clears timing before configuring disconnected backends. |
 | Saved station callsign/locator | DataStore repository | Durable across process restarts; written only by explicit Save. |
 | Station draft/load/save status | `StationSettingsViewModel` | Process-owned across screens/recreation; unread data cannot be overwritten while loading or after a read failure. |
-| LAN endpoint, peer/status/history | `LanViewModel` / `WsjtCbBridge` | Endpoint restored from an applied profile; temporary edits survive rotation. Navigation/background retain active listening; Stop/process death ends it. |
+| LAN endpoint, peer/status/history and optional desktop inbox | `LanViewModel` / `WsjtCbBridge` | Endpoint restored from an applied profile; temporary edits survive rotation. Navigation/background retain active listening; Stop/process death ends it. Peer loss clears previews. Confirmed imports use the same atomic log merge as file imports. |
 | USB inventory and pending permission | `UsbViewModel` / `AndroidUsbInventory` | Application-context inventory retained by the ViewModel; detach invalidates pending state. Android grants are rechecked. |
 | Hamlib catalog/search/selection and Dummy result | `HamlibViewModel` / `NativeHamlibCatalog` | Explicit requests, rotation retained, process-local. Serialized native calls; cancellation discards late results. No hardware handles or profile persistence. |
 | Simulated receive hash session | `HashSessionViewModel` | Explicit pending/commit/reset; rotation retained, process restart resets. Saved callsign changes reset it. |

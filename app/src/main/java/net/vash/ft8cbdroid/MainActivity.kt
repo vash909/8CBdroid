@@ -1,6 +1,7 @@
 package net.vash.ft8cbdroid
 
 import net.vash.ft8cbdroid.profile.*
+import net.vash.ft8cbdroid.chat.*
 import net.vash.ft8cbdroid.operate.*
 import net.vash.ft8cbdroid.logbook.*
 import net.vash.ft8cbdroid.time.*
@@ -117,6 +118,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         val stationViewModel = receiveRuntime.station
+        val chat = ViewModelProvider(this, ChatViewModel.factory(stationViewModel.uiState,
+            ChatPreferencesRepository(applicationContext.chatPreferences)))[ChatViewModel::class.java]
         lanViewModel = receiveRuntime.lan
         val usbViewModel = ViewModelProvider(this, UsbViewModel.factory(applicationContext))[UsbViewModel::class.java]
         val hamlibViewModel = ViewModelProvider(this)[HamlibViewModel::class.java]
@@ -190,6 +193,10 @@ class MainActivity : ComponentActivity() {
             }
             EightCbApp(
                 station = station,
+                chatContent = { openStation ->
+                    val chatState by chat.uiState.collectAsStateWithLifecycle()
+                    ChatPanel(chatState, chat, openStation)
+                },
                 diagnosticsContent = {
                     val diagnostics by receiver.diagnostics.uiState.collectAsStateWithLifecycle()
                     DiagnosticsPanel(diagnostics, receiver.diagnostics::start, receiver.diagnostics::stop,
@@ -202,6 +209,8 @@ class MainActivity : ComponentActivity() {
                 onStopTx = { manualViewModel.stop("TX stopped by operator. Restart explicitly.") },
                 logbook = logbook,
                 logbookContent = {
+                    if (logbook.draft == null) DesktopLogPanel(lan.connection, lanViewModel, logbook, logbookViewModel,
+                        !transfer.busy && !transfer.choosing && transfer.preview == null)
                     if (logbook.draft == null) LogTransferPanel(transfer, receiveRuntime.logTransfer, logbook)
                     LogbookPanel(logbook, logbookViewModel, station.saved, profiles.applied?.referenceFrequencyHz ?: 27_265_000L)
                 },
@@ -331,6 +340,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun EightCbApp(
     station: StationSettingsUiState,
+    chatContent: @Composable (() -> Unit) -> Unit = {},
     diagnosticsContent: @Composable () -> Unit = {},
     receiveSession: ReceiveSessionState = ReceiveSessionState(),
     onStopSession: () -> Unit = {},
@@ -424,7 +434,7 @@ fun EightCbApp(
             modifier = Modifier.imePadding(),
             topBar = {
                 if (receiveSession.active || receiveSession.error != null || manual.hasTxOperation) Surface {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Text(receiveSession.error ?: operatingSummary(manual, receiveSession),
                             modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                         if (manual.hasTxOperation)
@@ -459,7 +469,7 @@ fun EightCbApp(
                         profileReady = profiles.ready, manual = manual, manualActions = manualActions,
                         workedCalls = logbook.snapshot.workedCalls(station.saved?.callsign.orEmpty()),
                         workedAvailable = logbook.workedAvailable, pendingQsos = logbook.snapshot.pending.size + logbook.unsavedCompletions)
-                    AppDestination.CHAT -> ChatPlaceholder()
+                    AppDestination.CHAT -> chatContent { navigate(AppDestination.STATION) }
                     else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                         .padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (destination != AppDestination.SETTINGS) TextButton(onClick = { navigate(AppDestination.SETTINGS) },

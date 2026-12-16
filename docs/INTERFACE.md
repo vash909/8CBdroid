@@ -66,7 +66,7 @@ keyboard, the operating page scrolls so its controls remain reachable.
 | Page | Contents |
 | --- | --- |
 | Operating profiles | Named radio/audio/LAN setups, save/apply, validation, discard/delete and disconnected startup. See [profiles](OPERATING_PROFILES.md). |
-| Logbook | Persistent pending reviews, saved/manual/imported contacts, edit/search, ADIF exchange and full-log backup/restore. |
+| Logbook | Persistent pending reviews, saved/manual/imported contacts, edit/search, selected desktop previews, ADIF exchange and full-log backup/restore. |
 | Station | Persistent callsign and Maidenhead locator. |
 | Audio & source | Local audio versus LAN, actual Android input devices and Fast/Standard profile. USB inputs appear when detected; manual output selects the phone speaker on Operate. |
 | Time synchronization | Regional/custom NTP server, NTP-first/GPS-first automatic startup and ten-minute retries, manual measurements/application and holdover status. |
@@ -112,8 +112,42 @@ reports/screenshots stay in private app cache. A UI test is not radio evidence.
 
 ## Chat
 
-Chat is a placeholder. It opens no socket, creates no account, lists no invented
-users and provides no send action. Its behavior will be defined separately.
+Save a CB callsign and locator in **Settings → Station**. Open **Chat** to
+review the station, network nickname and destination. Read and accept the
+[channel rules](CHAT_MODERATION.md) to enable **Connect**. It joins the
+public channel `#xzgroup` on [Azzurra](https://www.azzurra.chat/come-connettersi/)
+using `irc.azzurra.chat` on TLS port 6697. No IRC account is required by the app.
+Azzurra sees your IP address. Other participants can see your nickname and
+messages, and they or the network may keep logs. See the network's
+[privacy policy](https://www.azzurra.chat/en/privacy/) and
+[staff contacts](https://www.azzurra.chat/contatti/).
+
+Azzurra rejects leading digits. The app prefixes the complete callsign with
+`CB_` and encodes a slash as an underscore. For example, `1AT106` becomes
+`CB_1AT106` and `1AT/XY` becomes `CB_1AT_XY`. The transcript shows matching
+nicknames as callsigns. Anyone can choose an available nickname, so this is
+no proof of identity. A collision, rejection or forced rename ends the session.
+Check the reason and reconnect manually. There is no nickname editor or fallback.
+
+Send plain text up to 380 UTF-8 bytes. The local copy indicates queueing,
+not confirmed delivery. Channel switching, commands and direct messages are
+unavailable. Chat continues to receive while you switch to Operate or Settings. The last
+150 messages stay in memory during the session. A network ban that names
+DroneBL displays a specific notice without copying the IP address into the UI.
+
+A dropped connection or timeout triggers up to three reconnect attempts per
+explicit **Connect**, after delays of 2, 5 and 10 seconds. A brief successful
+join does not reset that limit. The transcript and unsent draft stay visible
+during recovery. Sending resumes only after the server confirms the join.
+Messages are never resent automatically. Messages posted by others during a
+network outage may be missing.
+
+**Disconnect**, a saved station change, an exhausted retry budget or a terminal
+error clears the session. Certificate errors, redirects, nickname conflicts,
+kicks and bans require manual action. Editing an unsaved station draft has no
+effect. Chat has no dedicated background service and never starts on launch.
+Use **•••** on incoming messages to mute, block or prepare a report. See
+[chat moderation](CHAT_MODERATION.md) for email handoff and privacy details.
 
 ## Visual references
 

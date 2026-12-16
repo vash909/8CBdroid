@@ -28,6 +28,7 @@ import org.json.JSONObject
 class WaveformPhoneChecks : Instrumentation() {
     private var scenario: String? = null
     private var radioInput = false
+    private var chatFixture: String? = null
     private var previewRun: String = ""
     private var ntpHost: String = "time.cloudflare.com"
     private var ntpPort: Int = 123
@@ -99,8 +100,14 @@ class WaveformPhoneChecks : Instrumentation() {
         show(text)
         check(requireNotNull(button(text)).performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "Cannot click: $text" }
     }
-    override fun onCreate(arguments: Bundle?) { super.onCreate(arguments); radioInput = arguments?.getString("radio_input") == "true"; scenario = arguments?.getString("scenario"); previewRun = arguments?.getString("preview_run") ?: ""; ntpHost = arguments?.getString("ntp_host") ?: "time.cloudflare.com"; ntpPort = arguments?.getString("ntp_port")?.toInt() ?: 123; start() }
+    override fun onCreate(arguments: Bundle?) { super.onCreate(arguments); chatFixture = arguments?.getString("chat_fixture"); radioInput = arguments?.getString("radio_input") == "true"; scenario = arguments?.getString("scenario"); previewRun = arguments?.getString("preview_run") ?: ""; ntpHost = arguments?.getString("ntp_host") ?: "time.cloudflare.com"; ntpPort = arguments?.getString("ntp_port")?.toInt() ?: 123; start() }
     override fun onStart() {
+        if (scenario in setOf("chat-ui", "chat-live", "chat-recovery")) {
+            ChatPhoneChecks(this, previewRun, requireNotNull(scenario), chatFixture).run(); return
+        }
+        if (scenario == "desktop-log" || scenario == "desktop-log-cold") {
+            DesktopLogPhoneChecks(this, previewRun, scenario == "desktop-log-cold").run(); return
+        }
         if (scenario == "operate-layout") { OperateLayoutPhoneChecks(this, previewRun).run(); return }
         if (scenario == "time-startup" || scenario == "gps-startup") { TimeStartupPhoneChecks(this, previewRun, scenario == "gps-startup").run(); return }
         if (scenario in setOf("diagnostics-smoke", "diagnostics-interrupt", "diagnostics-cold", "diagnostics-sustained", "diagnostics-lan")) {
