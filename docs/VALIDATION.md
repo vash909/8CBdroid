@@ -33,6 +33,20 @@ route loss, replacement, failed timestamp continuity and pending permission
 cancellation. [Physical USB tests](MICROPHONE_CAPTURE.md#usb-reception)
 remain separate.
 
+With the matching debug and test APKs, run the simulated USB output check.
+
+```sh
+adb shell am instrument -w -e scenario usb-output -e preview_run local \
+  net.vash.ft8cbdroid.test/net.vash.ft8cbdroid.validation.WaveformPhoneChecks
+adb exec-out run-as net.vash.ft8cbdroid cat cache/usb-output-report.json
+```
+
+Check the run ID, PASS and 180,000 simulated frames. This tests UI, calibration
+binding, a missing Android device, Stop and detach using a simulated output.
+It does not measure USB latency. For physical testing record the interface,
+phone and Android version, client frames, timing error, interruption behavior
+and clean RX restart with the [USB bench controls](AUDIO_PREVIEW.md#usb-output).
+
 Single-slot CAT PTT uses virtual-clock tests, simulated serial responses
 and an Android speaker scenario. Actual radio PTT and USB audio remain unqualified. The operating service owns
 explicitly started acoustic TX and AutoSeq across screens and background; see

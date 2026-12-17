@@ -73,7 +73,7 @@ keyboard, the operating page scrolls so its controls remain reachable.
 | WSJT-CB LAN | Desktop filter, UDP port, status, Replay and detailed decode history. |
 | USB / CAT | Explicit Hamlib catalog/search/details and software-only Dummy check, plus USB discovery, permission, explicit port selection and close. Serial settings come from the applied USB CAT profile. Choose the exact model, save and apply its profile, then request a one-shot frequency, mode and RX/TX reading where available. In RX, supported models offer explicit FT8 dial presets and, where supported, sideband selection with readback. |
 | Microphone tools | Full spectrum controls, input diagnostics, UTC options and recent/complete-slot WAV export. |
-| Message tools | Codec previews, hash simulation, WAV generation/export and explicit bench speaker preview and one-shot UTC scheduling, plus built-in microphone reception with opt-in recovery after successful output. See [phone audio](PHONE_AUDIO.md). |
+| Message tools | Codec previews, hash simulation, WAV generation/export and explicit speaker or USB preview and one-shot UTC scheduling, plus built-in or USB reception with opt-in recovery after successful output. See [phone audio](PHONE_AUDIO.md). |
 | Recorded audio | Existing WAV import and recorded-slot decoder. |
 | Session diagnostics | Explicit bounded technical collection, private checkpoints, report export and confirmed deletion. |
 

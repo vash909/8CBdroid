@@ -1,24 +1,24 @@
 # Coordinated phone audio bench
 
-**Settings → Message tools** combines built-in microphone reception with the
-existing explicit speaker preview and one-shot UTC scheduler. Keep radios
+**Settings → Message tools** combines built-in or USB reception with
+explicit speaker or USB preview and one-shot UTC scheduler. Keep radios
 disconnected: this qualifies phone audio handling, not radio VOX, CAT/PTT or an
 RF QSO. [Manual operation](MANUAL_OPERATION.md) uses the same coordinator from Operate
 with explicit one-message enable/send and recovery of the previously active RX.
 
 1. Apply an NTP/GPS measurement in **Time synchronization** for FT8 reception
    and scheduled output. Plain **Monitor microphone** needs no time correction.
-2. Open **Message tools**, select a built-in microphone and press **Receive FT8**
+2. Open **Message tools**, select a built-in microphone or USB input and press **Receive FT8**
    or **Monitor microphone**. Grant microphone permission if requested.
-3. Generate an encodable message, explicitly select **Phone speaker**, and
+3. Generate an encodable message, explicitly select **Phone speaker** or [USB output](AUDIO_PREVIEW.md#usb-output), and
    choose the output level. Generation alone never starts audio.
 4. Optionally check **Resume microphone after successful output**. This is
    process-local consent; it is off initially and is cleared by applying a profile.
-5. Play a preview, measure silent speaker latency, or queue one even/odd slot
+5. Play a preview, measure output latency with silence, or queue one even/odd slot
    after measuring latency. The microphone and decoder are stopped and joined
    before output owns audio, including the entire queued wait.
 6. Successful output releases AudioTrack/focus, waits 500 ms for the output tail,
-   then attempts to resume the previously active built-in microphone if consent
+   then attempts to resume the previously active microphone or verified USB input if consent
    was given. It never starts an input that was idle or waiting for permission.
 
 The resumed receiver keeps its input, station, UTC/live options and decoder

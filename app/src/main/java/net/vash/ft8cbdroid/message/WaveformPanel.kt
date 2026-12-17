@@ -41,7 +41,7 @@ fun WaveformPanel(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Offline waveform", style = MaterialTheme.typography.titleLarge)
-        Text("Generate a WAV for inspection and desktop decoding. Generating does not play audio. Use the explicit speaker preview below; only the separate CAT action can key a radio.")
+        Text("Generate a WAV for inspection and desktop decoding. Generating does not play audio. Select an output below; only the separate CAT action can key a radio.")
         OutlinedTextField(value = state.frequency, onValueChange = onFrequency,
             label = { Text("Base audio frequency (Hz)") }, supportingText = { Text("200–2900 Hz; first FT8 tone") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true,
@@ -71,7 +71,7 @@ fun WaveformPanel(
             Text(if (state.isSaving) "Saving WAV…" else "Save WAV")
         }
         HorizontalDivider()
-        Text("Speaker preview · bench only", style = MaterialTheme.typography.titleMedium)
+        Text("Audio output · bench only", style = MaterialTheme.typography.titleMedium)
         Text("Plays one complete slot immediately, without UTC scheduling or PTT. Keep radios disconnected. Android media volume also affects loudness.")
         if (state.coordinatedAudio) {
             Row {
@@ -79,12 +79,13 @@ fun WaveformPanel(
                     modifier = Modifier.semantics { contentDescription = "Resume microphone after successful output" })
                 Text("Resume microphone after successful output")
             }
-            Text("Applies only to a built-in microphone already receiving on this page. The microphone stays closed during calibration, queued waiting and playback. Recovery waits 0.5 s and discards partial slots and the old hash context. Stop, errors and leaving the page require an explicit restart.", style = MaterialTheme.typography.bodySmall)
+            Text("Applies to an active built-in microphone or verified USB input. RX stays closed during calibration, queued waiting and playback. Recovery waits 0.5 s and discards partial slots and the old hash context. Stop, errors and leaving the page require an explicit restart.", style = MaterialTheme.typography.bodySmall)
         }
+        Text("USB output is experimental · hardware unverified. Disconnect the radio before testing. Android media volume affects the signal.")
         state.outputs.forEach { output ->
             FilterChip(selected = state.outputId == output.id, onClick = { onPreviewOutput(output.id) }, label = { Text(output.label) })
         }
-        if (state.outputs.isEmpty()) Text("No phone speaker is available.")
+        if (state.outputs.isEmpty()) Text("No supported output is available.")
         OutlinedButton(onClick = { onPreviewOutput(null) }, enabled = state.outputId != null) { Text("Clear output selection") }
         OutlinedTextField(state.previewGain, onPreviewGain, label = { Text("Preview gain (%)") }, singleLine = true,
             supportingText = { Text("1–100%; multiplied by the generated peak level") }, modifier = Modifier.fillMaxWidth(),
@@ -93,14 +94,14 @@ fun WaveformPanel(
             supportingText = { Text("5–100 ms; additional fades at the signal edges") }, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
         state.previewValidation?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Button(onClick = onPlayPreview, enabled = state.canPlay) { Text("Play speaker preview") }
+        Button(onClick = onPlayPreview, enabled = state.canPlay) { Text(if (state.usbSelected) "Play USB preview" else "Play speaker preview") }
         OutlinedButton(onClick = onStopPreview, enabled = state.isPlaying) { Text("Stop preview") }
         if (state.isPlaying) Text(state.operation ?: "Playing preview…")
         state.playback?.let { Text("${it.output} • client ${it.clientRateHz} Hz mono • ${it.playedFrames}/${180_000} frames played") }
         HorizontalDivider()
         Text("One UTC slot · bench only", style = MaterialTheme.typography.titleMedium)
-        Text("Synchronize with NTP or GPS in Time synchronization. Measure speaker latency, choose even (00/30) or odd (15/45), then queue one slot. The first tone targets slot +0.5 s; PCM starts 0.3 s before the boundary; the normal queue never keys a radio or repeats.")
-        OutlinedButton(onClick = onMeasureLatency, enabled = state.outputId != null && !state.isPlaying && !state.isGenerating && !state.isSaving && !state.isChoosingDestination) { Text("Measure speaker latency") }
+        Text("Synchronize with NTP or GPS in Time synchronization. Measure output latency, choose even (00/30) or odd (15/45), then queue one slot. The first tone targets slot +0.5 s; PCM starts 0.3 s before the boundary; the normal queue never keys a radio or repeats.")
+        OutlinedButton(onClick = onMeasureLatency, enabled = state.outputId != null && !state.isPlaying && !state.isGenerating && !state.isSaving && !state.isChoosingDestination) { Text(if (state.usbSelected) "Measure USB latency" else "Measure speaker latency") }
         state.latency?.let { Text(String.format(Locale.ROOT, "Measured output latency: %.1f ms • spread %.1f ms • valid for 20 minutes on this output", it.nanos/1e6, it.spreadNanos/1e6)) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             net.vash.ft8cbdroid.core.audio.SlotPeriod.entries.forEach { period ->
@@ -108,10 +109,10 @@ fun WaveformPanel(
             }
         }
         Button(onClick = onQueueSlot, enabled = state.canPlay && state.latency != null) { Text("Queue one UTC slot") }
-        catControls()
+        if (!state.usbSelected) catControls()
         state.queuedUtcMillis?.let { Text("Queued slot UTC: ${java.time.Instant.ofEpochMilli(it)} • edit, Stop or leaving this page cancels it") }
         state.playback?.firstFrameErrorMillis?.let { Text(String.format(Locale.ROOT, "Measured first-frame error: %+.1f ms", it)) }
-        Text("Android may resample in its output mixer. USB output, VOX and live TX are not implemented.", style = MaterialTheme.typography.bodySmall)
+        Text("Android may resample in its output mixer. The selected output is used for this page only.", style = MaterialTheme.typography.bodySmall)
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         state.notice?.let { Text(it) }
     }

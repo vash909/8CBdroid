@@ -5,7 +5,7 @@ phone-audio setup. The app implements local FT8 RX/manual TX/AutoSeq, continuous
 sessions, a durable log with ADIF exchange/backups, and LAN monitoring
 with reviewed desktop contact import. [Validation](VALIDATION.md) records the exact scope of device evidence;
 [Single-slot CAT PTT](USB_CAT.md#one-slot-ptt) is experimental. [USB reception](MICROPHONE_CAPTURE.md#usb-reception)
-is hardware unverified. USB output and desktop LAN TX remain unavailable.
+and [USB output](AUDIO_PREVIEW.md#usb-output) are experimental and hardware unverified. Desktop LAN TX remains unavailable.
 
 ## Use and test the app
 

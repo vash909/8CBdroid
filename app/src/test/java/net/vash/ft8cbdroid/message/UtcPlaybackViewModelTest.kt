@@ -53,6 +53,41 @@ class UtcPlaybackViewModelTest {
     private fun WaveformViewModel.ready() { generate("CQ 1AT106",EncodingMode.AUTOMATIC);selectOutput(5) }
     @Before fun before() { Dispatchers.setMain(dispatcher);sync() }
     @After fun after() { stores.forEach { it.clear() };Dispatchers.resetMain() }
+    @Test fun usbIsExplicitAndRemovalOrInventoryChangeClearsLatencyAndQueuedAudio() = runTest(dispatcher) {
+        val p = Player(clock)
+        val speaker = p.outputs.value.single()
+        val usb = PreviewOutput(-7, "USB output", usb = true)
+        p.outputs.value = listOf(speaker, usb)
+        val vm = model(p)
+        runCurrent()
+        vm.ready()
+        runCurrent()
+        vm.measureLatency()
+        runCurrent()
+        vm.selectOutput(usb.id)
+        assertNull(vm.uiState.value.latency)
+        vm.queueSlot()
+        runCurrent()
+        assertEquals(0, p.scheduled)
+        vm.measureLatency()
+        runCurrent()
+        assertEquals(usb.id, vm.uiState.value.latency?.outputId)
+        vm.queueSlot()
+        runCurrent()
+        assertEquals(1, p.active)
+        p.outputs.value = listOf(speaker, usb.copy(inventory = 1))
+        runCurrent()
+        assertNull(vm.uiState.value.outputId)
+        assertNull(vm.uiState.value.latency)
+        assertEquals(0, p.active)
+        vm.selectOutput(usb.id)
+        p.outputs.value = listOf(speaker)
+        runCurrent()
+        assertNull(vm.uiState.value.outputId)
+        advanceTimeBy(35000)
+        assertEquals(0, p.signals)
+    }
+
     @Test fun explicitCalibrationAndQueueOwnOneImmutableMessageWithoutArmingAnotherSlot()=runTest(dispatcher) {
         val p=Player(clock);val vm=model(p);runCurrent();vm.ready();runCurrent()
         vm.queueSlot();runCurrent();assertEquals(0,p.scheduled)

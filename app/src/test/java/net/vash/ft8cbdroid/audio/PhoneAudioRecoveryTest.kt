@@ -60,10 +60,9 @@ class PhoneAudioRecoveryTest {
         assertFalse(coordinator(vm) { false }.output(true) {})
         assertEquals(1, capture.starts)
     }
-    @Test fun inactiveUsbAndPendingPermissionInputsNeverAcquireAutomaticRecovery() = runTest(dispatcher) {
-        for (mode in 0..2) {
+    @Test fun inactiveAndPendingPermissionInputsNeverAcquireAutomaticRecovery() = runTest(dispatcher) {
+        for (mode in listOf(0, 2)) {
             val capture = Capture(); val vm = CaptureViewModel(capture, CaptureWriter { _, _ -> }); runCurrent()
-            if (mode == 1) { vm.select(2); vm.requestStart(true); runCurrent() }
             if (mode == 2) vm.requestStart(false)
             val before = capture.starts
             assertFalse(coordinator(vm).output(true) {})
@@ -71,6 +70,30 @@ class PhoneAudioRecoveryTest {
             assertEquals(before, capture.starts); assertEquals(0, capture.active)
         }
     }
+    @Test fun usbRecoveryRequiresTheSameConfirmedInputAndSuccessfulOutput() = runTest(dispatcher) {
+        for (detach in listOf(false, true)) {
+            val capture = Capture()
+            val vm = CaptureViewModel(capture, CaptureWriter { _, _ -> })
+            runCurrent()
+            vm.select(2)
+            vm.requestStart(true)
+            runCurrent()
+            assertEquals(2, vm.uiState.value.metrics?.route?.input?.id)
+            val resumed = coordinator(vm).output(true) {
+                assertEquals(0, capture.active)
+                assertNull(vm.uiState.value.metrics)
+                assertNull(vm.uiState.value.latestSlotUtcMillis)
+                if (detach) capture.inputs.value = capture.inputs.value.take(1)
+            }
+            runCurrent()
+            assertEquals(!detach, resumed)
+            assertEquals(if (detach) 1 else 2, capture.starts)
+            assertEquals(if (detach) null else 2, vm.uiState.value.metrics?.route?.input?.id)
+            vm.stop(clear = true)
+            advanceUntilIdle()
+        }
+    }
+
     @Test fun changedCorrectionBlocksRecoveryButTenMinuteAgeAloneDoesNot() = runTest(dispatcher) {
         for (changeClock in 0..2) {
             var reading = ClockReading(10_000_000_000, 1_800_000_000_000)

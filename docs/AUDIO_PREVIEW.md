@@ -3,12 +3,12 @@
 In **Settings → Message tools**, generate a WAV as before, explicitly select
 **Phone speaker**, and press **Play speaker preview**. One complete 15-second
 slot plays immediately. The separate [one-shot UTC controls](UTC_AUDIO_SCHEDULING.md)
-add scheduled bench playback; CAT/PTT and radio VOX remain unavailable.
+add scheduled playback. The optional CAT PTT action is speaker-only.
 Keep radios disconnected for this bench feature. Operate has separate [manual acoustic controls](MANUAL_OPERATION.md).
 
 Microphone reception on the same page is coordinated with output. Optional
 **Resume microphone after successful output** applies only to an already active
-built-in input; errors and cancellation never resume it. See
+built-in or verified USB input. Errors and cancellation never resume it. See
 [phone audio coordination](PHONE_AUDIO.md) for controls and recovery limits.
 
 ## Controls and lifetime
@@ -21,7 +21,7 @@ built-in input; errors and cancellation never resume it. See
   the active signal's edges. The existing generated waveform already has its
   own 20 ms shaping. Neither the 0.8-second lead silence nor the slot length
   changes. These preview settings do not modify the exported WAV.
-- **Stop preview** fades briefly, discards queued output and releases AudioTrack
+- **Stop preview** mutes USB immediately or fades the speaker briefly, discards queued output and releases AudioTrack
   and focus. Another play is unavailable until cleanup finishes.
 - Editing/regenerating a message, changing output/settings, applying a profile,
   leaving Message tools, rotation or backgrounding stops preview. There is no
@@ -30,20 +30,38 @@ built-in input; errors and cancellation never resume it. See
   Process restart restores neither PCM nor the selected Android device ID.
   A saved profile's output preference does not bypass explicit preview selection.
 
-Only the built-in phone speaker is currently offered. USB/wired/Bluetooth output
-and radio VOX operation require separate integration and physical qualification.
-Changes in Android's output inventory stop playback; actual routing is checked,
-and a route that differs from the selected speaker aborts without fallback.
+## USB output
+
+**Experimental · hardware unverified.** With the radio disconnected, attach
+an Android USB audio interface and select the intended **USB output** by
+name and ID. Check the media volume and start with low preview gain.
+
+- **Play USB preview** sends one 180,000-frame waveform. For timed playback
+  synchronize first, press **Measure USB latency** and then **Queue one UTC slot**.
+  Each output requires its own measurement. Changing devices clears calibration.
+- The AudioTrack client sends 12 kHz mono float PCM. Android may convert the
+  device rate and channel layout. The report identifies the selected route
+  and client frames. It does not measure the DAC or RF signal.
+- The app queues only leading silence until it confirms the USB route and,
+  for scheduled slots, checks the first-frame timing. It stops on route loss
+  or a changed device inventory and never chooses the speaker as a substitute.
+  Android can reroute already buffered audio before it reports a change.
+  Keep the radio disconnected during bench checks.
+- With recovery enabled, successful output can reopen the same previously
+  active input after cleanup and 500 ms. A partial slot, interruption or
+  device change requires an explicit restart.
+- USB output is limited to Message tools. Operate, AutoSeq and single-slot
+  CAT PTT still use the speaker. Bluetooth and wired analog output are unavailable.
 
 ## Backend and boundaries
 
 The core `AudioPreview` contract owns playback until cleanup finishes. Its PCM
 preparation is pure JVM code; Android focus, devices and AudioTrack live in
 `audio`. The ViewModel admits one immutable generated slot at a time and waits
-for microphone/listener cleanup with a 15-second deadline before opening the speaker. No I/O runs in Compose.
+for microphone/listener cleanup with a 15-second deadline before opening the output. No I/O runs in Compose.
 
 The common output path prefills 100 ms of silence before Play. AudioTrack uses mono float PCM at a **12,000 Hz client rate**, nonblocking bounded
-writes, confirmed speaker routing and a finite playback/drain deadline. Reports
+writes, confirmed output routing and a finite playback/drain deadline. Reports
 show client rate and written/played frames. Android may resample in its output
 mixer; the client rate does not establish the hardware DAC rate. Focus denial,
 loss/duck requests, output changes, route loss and write failures stop the slot

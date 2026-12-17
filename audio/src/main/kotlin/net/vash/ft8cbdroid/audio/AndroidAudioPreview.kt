@@ -2,6 +2,7 @@ package net.vash.ft8cbdroid.audio
 
 import android.content.Context
 import android.media.*
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -14,8 +15,8 @@ import java.util.concurrent.atomic.AtomicReference
 import net.vash.ft8cbdroid.core.time.ReceiveClock
 import kotlin.math.abs
 
-/** Explicit, foreground phone-speaker bench output. No radio, VOX, USB output or radio slot scheduler. */
-class AndroidAudioPreview(context: Context) : ScheduledAudioPreview {
+/** USB is enabled only by the explicit foreground waveform tool. */
+class AndroidAudioPreview(context: Context, private val allowUsb: Boolean = false) : ScheduledAudioPreview {
     private val manager = context.applicationContext.getSystemService(AudioManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
     private val devices = MutableStateFlow<List<PreviewOutput>>(emptyList())
@@ -30,6 +31,29 @@ class AndroidAudioPreview(context: Context) : ScheduledAudioPreview {
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) = refresh()
     }
     init { refresh(); manager.registerAudioDeviceCallback(callback, handler) }
+    // Keep USB handles distinct even if Android later reuses an ID for a speaker.
+    private fun endpoint(device: AudioDeviceInfo): PreviewOutput? = when (device.type) {
+        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER ->
+            PreviewOutput(device.id, "Phone speaker · ${device.productName}", inventory = generation)
+        AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET ->
+            if (allowUsb && device.id > 0) PreviewOutput(-device.id, "USB output · ${device.productName} · ${device.id}", true, generation)
+            else null
+        else -> null
+    }
+
+    private fun usbRoute(player: AudioTrack): Int? {
+        val route = if (Build.VERSION.SDK_INT >= 36) {
+            val routes = player.routedDevices
+            if (routes.size > 1) return -1
+            routes.singleOrNull()
+        } else player.routedDevice
+        return when (route?.type) {
+            null -> null
+            AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET -> route.id
+            else -> -1
+        }
+    }
+
     private fun refresh() {
         if (closed) return
         val all = manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
@@ -37,8 +61,7 @@ class AndroidAudioPreview(context: Context) : ScheduledAudioPreview {
         if (next != inventory) activeAbort.get()?.compareAndSet(null, "Audio devices changed. Preview stopped; select the output and retry.")
         if (next != inventory) generation++
         inventory = next
-        devices.value = all.filter { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
-            .map { PreviewOutput(it.id, "Phone speaker · ${it.productName}") }
+        devices.value = all.mapNotNull(::endpoint)
     }
     override suspend fun play(slot: Ft8PcmSlot, outputId: Int, settings: PreviewSettings, update: (PreviewReport) -> Unit) {
         output(previewSamples(slot, settings), outputId, null, null, false, update)
@@ -64,12 +87,18 @@ class AndroidAudioPreview(context: Context) : ScheduledAudioPreview {
         val abort = AtomicReference<String?>(null)
         var track: AudioTrack? = null
         var focus: AudioFocusRequest? = null
+        var routeListener: AudioRouting.OnRoutingChangedListener? = null
+        var usb = false
         val outputGeneration = generation
         try {
             check(!closed) { "Audio preview is closed." }
             val output = manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull {
-                it.id == outputId && it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
-            } ?: throw PreviewException("Selected speaker is unavailable. Select an output again.")
+                endpoint(it)?.id == outputId
+            } ?: throw PreviewException("Selected output is unavailable. Select an output again.")
+            val selected = requireNotNull(endpoint(output))
+            usb = selected.usb
+            val guard = if (usb) UsbOutputGuard(output.id, outputGeneration) else null
+            if (usb) UsbOutputGuard.requireSilence(pcm)
             activeAbort.set(abort)
             val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
@@ -90,7 +119,18 @@ class AndroidAudioPreview(context: Context) : ScheduledAudioPreview {
                 .setTransferMode(AudioTrack.MODE_STREAM).setBufferSizeInBytes(maxOf(minimum * 2, 4800)).build()
             track = player
             if (player.state != AudioTrack.STATE_INITIALIZED || !player.setPreferredDevice(output))
-                throw PreviewException("Could not select the phone speaker. Select it again and retry.")
+                throw PreviewException("Could not select the audio output. Select it again and retry.")
+            if (usb) {
+                val listener = AudioRouting.OnRoutingChangedListener {
+                    val actual = usbRoute(player)
+                    if (actual != null && actual != output.id) {
+                        abort.compareAndSet(null, "USB route changed. Select the output and measure latency again.")
+                        runCatching { player.setVolume(0f) }
+                    }
+                }
+                routeListener = listener
+                player.addOnRoutingChangedListener(listener, handler)
+            }
             // Prefill the same 100 ms of silence for measurement, immediate and scheduled sessions.
             var written = player.write(pcm, 0, minOf(1200, player.bufferSizeInFrames), AudioTrack.WRITE_NON_BLOCKING)
             if (written <= 0) throw PreviewException("Could not prefill the output. Retry explicitly.")
@@ -139,14 +179,21 @@ class AndroidAudioPreview(context: Context) : ScheduledAudioPreview {
                     }
                     if (plan != null && !timingConfirmed && SystemClock.elapsedRealtimeNanos() - commandNanos > 600_000_000L)
                         throw PreviewException("Output timing could not be confirmed before the signal. Measure latency again.")
-                    val route = player.routedDevice
-                    if (route != null) {
-                        if (route.id != outputId) throw PreviewException("Android changed the audio route. Preview stopped without fallback.")
-                        routed = true
-                    } else if (routed || SystemClock.elapsedRealtime() - routeStart > 500)
-                        throw PreviewException("Audio route was lost. Select the output and retry.")
-                    if (written < pcm.size) {
-                        val count = player.write(pcm, written, minOf(240, pcm.size - written), AudioTrack.WRITE_NON_BLOCKING)
+                    val elapsed = SystemClock.elapsedRealtime() - routeStart
+                    if (guard != null) {
+                        guard.verify(usbRoute(player), generation, elapsed)
+                    } else {
+                        val route = player.routedDevice
+                        if (route != null) {
+                            if (route.id != output.id) throw PreviewException("Android changed the audio route. Preview stopped without fallback.")
+                            routed = true
+                        } else if (routed || elapsed > 500)
+                            throw PreviewException("Audio route was lost. Select the output and retry.")
+                    }
+                    val amount = guard?.nextWrite(written, pcm.size, plan == null || timingConfirmed)
+                        ?: minOf(240, pcm.size - written)
+                    if (amount > 0) {
+                        val count = player.write(pcm, written, amount, AudioTrack.WRITE_NON_BLOCKING)
                         if (count < 0) throw PreviewException("Audio output failed. Select the output and retry.")
                         if (count > 0) { written += count; lastProgress = SystemClock.elapsedRealtime() }
                         else if (SystemClock.elapsedRealtime() - lastProgress > 1500)
@@ -154,14 +201,17 @@ class AndroidAudioPreview(context: Context) : ScheduledAudioPreview {
                     }
                     val now = SystemClock.elapsedRealtime()
                     if (now - lastPublish >= 100) {
-                        update(PreviewReport("Phone speaker · ${output.productName}", player.sampleRate, written, player.playbackHeadPosition.toLong(), errorMillis, plan?.utcMillis))
+                        update(PreviewReport(selected.label, player.sampleRate, written, player.playbackHeadPosition.toLong(), errorMillis, plan?.utcMillis))
                         lastPublish = now
                     }
                     delay(5)
                 }
             }
-            if (!routed) throw PreviewException("Android did not confirm the selected speaker.")
-            update(PreviewReport("Phone speaker · ${output.productName}", player.sampleRate, written, player.playbackHeadPosition.toLong(), errorMillis, plan?.utcMillis))
+            ensureActive()
+            abort.get()?.let { throw PreviewException(it) }
+            if (guard != null) guard.verify(usbRoute(player), generation, SystemClock.elapsedRealtime() - routeStart, final = true)
+            else if (!routed) throw PreviewException("Android did not confirm the selected speaker.")
+            update(PreviewReport(selected.label, player.sampleRate, written, player.playbackHeadPosition.toLong(), errorMillis, plan?.utcMillis))
             if (measure) estimator.estimate(outputId, outputGeneration, SystemClock.elapsedRealtimeNanos()) else null
         } catch (error: SchedulingException) { throw PreviewException(error.message ?: "Scheduling failed. Queue again explicitly.")
         } catch (_: TimeoutCancellationException) {
@@ -171,9 +221,10 @@ class AndroidAudioPreview(context: Context) : ScheduledAudioPreview {
             withContext(NonCancellable) {
                 track?.let { player ->
                     runCatching {
-                        repeat(4) { player.setVolume((3 - it) / 4f); delay(3) }
+                        if (usb) player.setVolume(0f) else repeat(4) { player.setVolume((3 - it) / 4f); delay(3) }
                         player.pause(); player.flush(); player.stop()
                     }
+                    routeListener?.let { listener -> runCatching { player.removeOnRoutingChangedListener(listener) } }
                     runCatching { player.release() }
                 }
                 focus?.let { runCatching { manager.abandonAudioFocusRequest(it) } }
