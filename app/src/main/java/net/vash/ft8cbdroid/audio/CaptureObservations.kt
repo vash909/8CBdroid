@@ -38,7 +38,8 @@ fun CaptureObservations(metrics: CaptureMetrics?, slots: UtcSlotProgress?) {
         Text("Clipped input samples: ${it.clippedSamples}")
         TextButton(onClick = { details = !details }) { Text(if (details) "Hide audio diagnostics" else "Show audio diagnostics") }
         if (details) {
-            Text("Capture: ${it.route.clientRate} Hz mono PCM16 → 12,000 Hz DSP PCM")
+            val layout = if (it.route.clientChannels == 2) "stereo (left channel)" else "mono"
+            Text("Capture: ${it.route.clientRate} Hz $layout PCM16 → 12,000 Hz DSP PCM")
             Text("Device format: ${it.route.deviceFormat}")
             Text("Source: ${it.route.source}")
             Text(it.route.processing)

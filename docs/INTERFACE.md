@@ -68,7 +68,7 @@ keyboard, the operating page scrolls so its controls remain reachable.
 | Operating profiles | Named radio/audio/LAN setups, save/apply, validation, discard/delete and disconnected startup. See [profiles](OPERATING_PROFILES.md). |
 | Logbook | Persistent pending reviews, saved/manual/imported contacts, edit/search, selected desktop previews, ADIF exchange and full-log backup/restore. |
 | Station | Persistent callsign and Maidenhead locator. |
-| Audio & source | Local audio versus LAN, actual Android input devices and Fast/Standard profile. USB inputs appear when detected; manual output selects the phone speaker on Operate. |
+| Audio & source | Local audio versus LAN, actual Android input devices and Fast/Standard profile. USB RX is experimental and independent of CAT. Select an attached input and check the actual route in Microphone tools. Stereo uses the left channel. The manual output selects the phone speaker on Operate. |
 | Time synchronization | Regional/custom NTP server, NTP-first/GPS-first automatic startup and ten-minute retries, manual measurements/application and holdover status. |
 | WSJT-CB LAN | Desktop filter, UDP port, status, Replay and detailed decode history. |
 | USB / CAT | Explicit Hamlib catalog/search/details and software-only Dummy check, plus USB discovery, permission, explicit port selection and close. Serial settings come from the applied USB CAT profile. Choose the exact model, save and apply its profile, then request a one-shot frequency, mode and RX/TX reading where available. In RX, supported models offer explicit FT8 dial presets and, where supported, sideband selection with readback. |

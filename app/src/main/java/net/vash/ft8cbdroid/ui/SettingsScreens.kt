@@ -84,7 +84,7 @@ fun AudioSourceSettings(source: OperatingSource, capture: CaptureUiState, onSour
     }
     if (source == OperatingSource.LOCAL) {
         Text("Audio input", style = MaterialTheme.typography.titleMedium)
-        Text("Select the actual Android input. USB audio appears when a compatible device is attached.", style = MaterialTheme.typography.bodySmall, color = RadioColors.muted)
+        Text("Select the Android input. USB RX is experimental · hardware unverified. Stereo uses the left channel. CAT is optional.", style = MaterialTheme.typography.bodySmall, color = RadioColors.muted)
         if (capture.inputs.isEmpty()) Text("No supported audio input is available.")
         capture.inputs.forEach { input ->
             FilterChip(selected = input.id == capture.selectedId, onClick = { onInput(input.id) },

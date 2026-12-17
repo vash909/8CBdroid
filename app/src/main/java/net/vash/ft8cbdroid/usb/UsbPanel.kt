@@ -22,7 +22,7 @@ fun UsbPanel(state: UsbInventoryState, profiles: ProfilesUiState, serial: PortSt
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("USB OTG / CAT", style = MaterialTheme.typography.titleMedium)
             Text("Experimental · hardware unverified", color = MaterialTheme.colorScheme.primary)
-            Text("Manual CAT and optional single-slot PTT. No USB audio.")
+            Text("Manual CAT and optional single-slot PTT. Select USB RX separately in Audio & source.")
             val profile = profiles.applied?.takeIf { profiles.ready && it.mode == ConnectionMode.USB_CAT }
             if (profile == null) {
                 Text("Apply a USB CAT profile in Operating profiles to enable port selection.")

@@ -6,6 +6,8 @@ import android.os.Debug
 import android.os.SystemClock
 import kotlinx.coroutines.runBlocking
 import net.vash.ft8cbdroid.core.Ft8Payload77
+import net.vash.ft8cbdroid.core.audio.*
+import net.vash.ft8cbdroid.core.time.*
 import net.vash.ft8cbdroid.core.Ft8PcmSlot
 import net.vash.ft8cbdroid.core.Ft8ReceiveWindow
 import net.vash.ft8cbdroid.core.Ft8DecodeProfile
@@ -118,6 +120,13 @@ class OfflineEngineProbe : Instrumentation() {
                     check(decoded.frames.size == 1) { "Expected exactly one desktop frame" }
                     val frame = decoded.frames.single()
                     check(frame.payload.toBitString() == fixture.getString("payload77")) { "Desktop payload mismatch" }
+                    if (i == 0) {
+                        for (rate in listOf(44100, 48000)) {
+                            val replay = replayCapture(pcm, rate, if (rate == 44100) 2 else 1)
+                            check(engine.decode(replay).frames.single().payload == frame.payload) { "Capture payload mismatch at $rate Hz" }
+                            report.putString("capture_$rate", "PASS")
+                        }
+                    }
                     check(abs(frame.audioFrequencyHz - fixture.getDouble("frequency_hz")) <= 6.25)
                     check(abs(frame.startSecondsInSlot - fixture.getDouble("lead_seconds")) <= .16)
                     for (profile in Ft8DecodeProfile.entries) {
@@ -190,4 +199,36 @@ class OfflineEngineProbe : Instrumentation() {
             finish(0, report)
         }
     }
+}
+
+/** One second of settling, a desktop slot, then enough real frames for the FIR delay. */
+private fun replayCapture(slot: Ft8PcmSlot, rate: Int, channels: Int): Ft8PcmSlot {
+    val source = slot.toFloatArray()
+    val adapter = CaptureAdapter(CaptureFormat(rate, channels), rate / 5)
+    var elapsed = 0L
+    val clock = ReceiveClock(TimeSource { ClockReading(1_000_000_000L + elapsed, 1_799_999_999_000L + elapsed / 1_000_000) })
+    val anchor = clock.source.read()
+    clock.apply(TimeMeasurement("fixture", anchor.monotonicNanos, anchor.unixMillis * 1_000_000, 1.0, anchor))
+    var result: Ft8PcmSlot? = null
+    val assembler = UtcSlotAssembler(clock) {
+        check(it.utcStartMillis == 1_800_000_000_000L && result == null)
+        result = it.pcm
+    }
+    val guard = UsbInputGuard(7)
+    repeat(801) {
+        val frames = rate / 50
+        val input = ShortArray(frames * channels) { index ->
+            val position = (adapter.frames + index / channels - rate) * 12000.0 / rate
+            val left = kotlin.math.floor(position).toInt()
+            val fraction = position - left
+            val sample = source.getOrElse(left) { 0f } * (1 - fraction) + source.getOrElse(left + 1) { 0f } * fraction
+            if (index % channels != 0) Short.MAX_VALUE else (sample * 32767).toInt().toShort()
+        }
+        check(guard.checkRoute(7, true) && guard.accept(frames))
+        val pcm = adapter.convert(input, input.size)
+        elapsed += 20_000_000
+        val now = clock.source.read().monotonicNanos
+        adapter.timed(pcm, CaptureTimestamp(adapter.frames, now), now)?.let(assembler::push)
+    }
+    return requireNotNull(result)
 }

@@ -26,6 +26,13 @@ and historical observations. It is not release qualification.
 | Session diagnostics | Explicit bounded private reports, atomic checkpoints, export and deletion. | UI/file/recovery checks and 15-minute actual RX on A51/S25 FE; see current qualification below. |
 | Local QSO log | Durable completion candidates, reviewed/manual/imported contacts, edit/search and Worked history. | Domain/ViewModel tests and [real SQLite/acoustic/UI reproduction](LOGBOOK.md#reproduce-checks); feature PR records the exact tested CI/device. No CAT readback or RF confirmation is inferred. |
 
+The offline engine probe replays a desktop WAV as 44.1 kHz stereo and 48 kHz
+mono PCM16 through the capture adapter, timestamp settling and UTC assembly.
+Both decoded payloads must match the original 77 bits. JVM tests inject USB
+route loss, replacement, failed timestamp continuity and pending permission
+cancellation. [Physical USB tests](MICROPHONE_CAPTURE.md#usb-reception)
+remain separate.
+
 Single-slot CAT PTT uses virtual-clock tests, simulated serial responses
 and an Android speaker scenario. Actual radio PTT and USB audio remain unqualified. The operating service owns
 explicitly started acoustic TX and AutoSeq across screens and background; see

@@ -13,6 +13,7 @@ data class CaptureRoute(
     val source: String,
     val processing: String,
     val bufferFrames: Int,
+    val clientChannels: Int = 1,
 )
 data class CaptureMetrics(
     val route: CaptureRoute,

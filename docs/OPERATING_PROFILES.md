@@ -72,7 +72,7 @@ changed device IDs. On a phone also verify:
   actual configuration and idle TX state after each operation and cold restart.
 - Invalid name/port/rate/address, duplicate names, unsaved-edit discard, delete
   confirmation/cancel and model search/selection.
-- A missing USB audio input disables capture without selecting the phone mic.
+- A missing USB audio input disables capture without selecting the phone mic. Choose explicitly when multiple USB inputs match. USB output remains a saved preference.
 - Actual microphone Monitor stops before profile application; actual UDP status
   arrives only after explicit Start RX with the saved endpoint.
 - Rotation/navigation retain drafts, background/process recreation do not start

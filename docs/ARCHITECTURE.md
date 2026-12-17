@@ -200,7 +200,15 @@ before its work ends. Finite device cost and 15-minute RX observations are
 recorded in [validation](VALIDATION.md); broader workloads and memory-pressure
 recovery remain outside those measurements. See [decoder work bounds](DECODER_PROFILES.md). See [engine bounds](FT8_ENGINE.md).
 
-## USB discovery and future radio control
+## USB audio input
+
+Android audio discovery and AudioRecord own USB RX independently of serial
+permissions and CAT. The capture adapter counts frames, selects the left channel
+of stereo PCM16 and converts the stream to 12 kHz before UTC assembly. A
+per-session route guard checks the selected device on both sides of each read.
+Only confirmed input reaches the waterfall, rolling buffer or decoder.
+
+## USB discovery and radio control
 
 The application-context inventory uses `UsbManager` and pinned Java serial
 drivers to enumerate descriptors and request access to recognized interfaces.
