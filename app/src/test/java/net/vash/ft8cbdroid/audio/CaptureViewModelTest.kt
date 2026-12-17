@@ -159,6 +159,38 @@ class CaptureViewModelTest {
         vm.configureProfile(net.vash.ft8cbdroid.core.profile.OperatingProfile())
         assertEquals(71, vm.uiState.value.selectedId)
     }
+    @Test fun usbDetachCancelsPendingPermissionAndNeverRetargetsActiveCapture() = runTest(dispatcher) {
+        val capture = Capture()
+        val usb = AudioInput(8, "Radio", AudioInputKind.USB)
+        val other = usb.copy(id = 9)
+        capture.inputs.value += listOf(usb, other)
+        val vm = CaptureViewModel(capture, CaptureWriter { _, _ -> })
+        runCurrent()
+        vm.configureProfile(net.vash.ft8cbdroid.core.profile.OperatingProfile(
+            audioInput = net.vash.ft8cbdroid.core.profile.ProfileAudioRoute.USB))
+        assertNull(vm.uiState.value.selectedId)
+        vm.select(8)
+        assertTrue(vm.requestStart(false))
+        capture.inputs.value -= usb
+        runCurrent()
+        vm.permissionResult(true)
+        runCurrent()
+        assertEquals(0, capture.starts)
+        assertNull(vm.uiState.value.selectedId)
+        capture.inputs.value += usb
+        runCurrent()
+        vm.select(8)
+        vm.requestStart(true)
+        runCurrent()
+        assertEquals(1, capture.active)
+        capture.inputs.value -= usb
+        runCurrent()
+        assertNull(vm.uiState.value.selectedId)
+        assertNull(vm.uiState.value.metrics)
+        assertEquals(0, capture.active)
+        assertEquals(1, capture.starts)
+    }
+
     @Test fun exportUsesStoppedSnapshotAndCancelledPickerDoesNotWrite() = runTest(dispatcher) {
         val capture = Capture(); val exports = mutableListOf<ByteArray>()
         val vm = CaptureViewModel(capture, CaptureWriter { _, bytes -> exports += bytes }); runCurrent()

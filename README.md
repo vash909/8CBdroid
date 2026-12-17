@@ -28,7 +28,9 @@ After an RX reading, 16 models allow explicit FT8 dial presets and 12 also
 allow USB/LSB selection. Each change includes a fresh check and readback.
 [One-slot CAT PTT](docs/USB_CAT.md#one-slot-ptt) is opt-in for eight Yaesu
 NewCAT models in Message tools. Operate and AutoSeq still use phone audio
-without CAT. USB audio and desktop LAN TX remain unavailable.
+without CAT. [USB audio RX](docs/MICROPHONE_CAPTURE.md#usb-reception) works
+independently of CAT through Android audio routing. Physical USB hardware
+remains unverified. USB output and desktop LAN TX are unavailable.
 Completed audio or a saved log entry does not independently confirm RF transmission.
 
 ## What works

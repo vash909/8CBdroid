@@ -1,6 +1,6 @@
 # Microphone capture
 
-The **Settings → Microphone tools** panel captures mono PCM16 through Android
+The **Settings → Microphone tools** panel captures PCM16 through Android
 `AudioRecord`, meters the input and converts it to 12 kHz floating-point PCM.
 Optional [UTC assembly](UTC_RECEIVE_SLOTS.md) now timestamps capture after
 NTP/GPS sync and retains complete slots. [Live reception](LIVE_RECEIVE.md)
@@ -40,10 +40,31 @@ start, input change, capture failure or process death. Export destinations
 are user-owned documents; the app does not delete them. Station preferences are
 unaffected. The permission and Android privacy indicator belong to the OS.
 
+## USB reception
+
+**Experimental · hardware unverified.** Connect a class-compliant USB audio
+interface that Android lists as a recording device. Select it in **Settings →
+Audio & source** under **Phone / USB audio**. Use **Monitor** for levels or
+**Start RX** on Operate after synchronizing time. Check **Actual input** and
+**Show audio diagnostics** in Microphone tools. CAT, a serial port and a
+Hamlib model are unnecessary. Android still requires microphone permission.
+
+If a USB profile matches multiple devices, choose one explicitly. A missing
+device does not select the phone microphone. Disconnecting or losing the
+confirmed route ends the session and discards incomplete slots. Check the
+selected input before restarting. Reconnection never starts capture by itself.
+
+For hardware reports include the phone, Android version, interface, client and
+device formats, signal level, decoded message and behavior after unplugging
+and reconnecting. Omit serial numbers and personal recordings.
+
 ## Format, processing and work bounds
 
-- Open 48,000 Hz mono PCM16, falling back to 44,100 Hz if initialization fails.
-  Other client formats/rates are rejected. Android can perform additional
+- Prefer 48,000 Hz, then 44,100 Hz. USB candidates respect Android's advertised
+  rates and channel counts. Try mono before stereo at each supported rate.
+  For stereo feed the left channel to the meter, waterfall and decoder. Timestamp
+  positions and buffer sizes count frames. Phone and wired inputs remain mono.
+  Reject a changed client format, missing route or incomplete stereo frame. Android can perform additional
   device-side conversion; the displayed device format comes from its recording
   configuration and does not certify the physical ADC rate.
 - Request `UNPROCESSED` only when Android advertises support, otherwise

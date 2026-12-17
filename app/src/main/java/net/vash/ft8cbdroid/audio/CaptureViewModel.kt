@@ -165,9 +165,20 @@ class CaptureViewModel(private val capture: MicrophoneCapture, private val write
         viewModelScope.launch {
             capture.inputs.collect { inputs ->
                 if (inputs != state.value.inputs) recoveryRevision++
-                state.value = state.value.copy(inputs = inputs, selectedId = preferredKind?.let { kind ->
-                    inputs.find { it.id == state.value.selectedId && it.kind == kind }?.id ?: inputs.firstOrNull { it.kind == kind }?.id
-                } ?: state.value.selectedId.takeIf { preferredKind == null } ?: inputs.firstOrNull().takeIf { preferredKind == null }?.id)
+                val current = state.value
+                val selected = current.inputs.firstOrNull { it.id == current.selectedId }
+                val lostUsb = selected?.kind == AudioInputKind.USB && selected !in inputs
+                if (lostUsb) {
+                    pendingExport = null
+                    stop("USB input disconnected. Select an input and restart RX.", clear = true)
+                }
+                val nextId = when {
+                    selected != null -> selected.id.takeIf { selected in inputs }
+                    preferredKind == AudioInputKind.USB -> inputs.singleOrNull { it.kind == AudioInputKind.USB }?.id
+                    preferredKind != null -> inputs.firstOrNull { it.kind == preferredKind }?.id
+                    else -> inputs.firstOrNull()?.id
+                }
+                state.value = state.value.copy(inputs = inputs, selectedId = nextId)
             }
         }
     }
@@ -348,7 +359,9 @@ class CaptureViewModel(private val capture: MicrophoneCapture, private val write
             net.vash.ft8cbdroid.core.profile.ProfileAudioRoute.USB -> AudioInputKind.USB
             net.vash.ft8cbdroid.core.profile.ProfileAudioRoute.WIRED -> AudioInputKind.WIRED
         }
-        state.value = state.value.copy(selectedId = state.value.inputs.firstOrNull { it.kind == preferredKind }?.id,
+        val matching = state.value.inputs.filter { it.kind == preferredKind }
+        val preferred = if (preferredKind == AudioInputKind.USB) matching.singleOrNull() else matching.firstOrNull()
+        state.value = state.value.copy(selectedId = preferred?.id,
             liveProfile = profile.decoder, error = null,
             notice = "${profile.audioInput.label} input preferred. Start reception explicitly.")
     }

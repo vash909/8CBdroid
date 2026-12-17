@@ -17,6 +17,8 @@ fun CapturePanel(state: CaptureUiState, onSelect: (Int) -> Unit, onStart: () -> 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Microphone input", style = MaterialTheme.typography.titleLarge)
         Text("Capture 12 kHz PCM, assemble UTC slots and optionally decode local FT8 after NTP/GPS synchronization. Use Message tools for the coordinated phone speaker/microphone bench.")
+        if (state.inputs.any { it.kind == net.vash.ft8cbdroid.core.audio.AudioInputKind.USB })
+            Text("USB RX is experimental · hardware unverified. Stereo uses the left channel.")
         if (state.inputs.isEmpty()) Text("No supported audio input is available.")
         state.inputs.forEach { input ->
             FilterChip(selected = state.selectedId == input.id, onClick = { onSelect(input.id) },

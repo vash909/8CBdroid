@@ -74,22 +74,35 @@ class AndroidMicrophoneCapture(context: Context) : TimestampedMicrophoneCapture,
                 ?: throw CaptureException("The selected audio input is disconnected. Select an available input and retry.")
             val source = if (manager.getProperty(AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED) == "true")
                 MediaRecorder.AudioSource.UNPROCESSED else MediaRecorder.AudioSource.VOICE_RECOGNITION
-            for (rate in listOf(48000, 44100)) {
-                val minimum = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-                if (minimum <= 0 || minimum > rate * 2) continue
+            val usb = label(selected).kind == AudioInputKind.USB
+            val guard = if (usb) UsbInputGuard(inputId) else null
+            val formats = CaptureFormat.candidates(usb, selected.sampleRates, selected.channelCounts)
+            for (format in formats) {
+                val rate = format.rate
+                val mask = if (format.channels == 1) AudioFormat.CHANNEL_IN_MONO else AudioFormat.CHANNEL_IN_STEREO
+                val minimum = AudioRecord.getMinBufferSize(rate, mask, AudioFormat.ENCODING_PCM_16BIT)
+                if (minimum <= 0 || minimum > rate * format.frameBytes) continue
                 val candidate = try {
                     AudioRecord.Builder().setAudioSource(source)
-                        .setAudioFormat(AudioFormat.Builder().setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_IN_MONO)
+                        .setAudioFormat(AudioFormat.Builder().setSampleRate(rate).setChannelMask(mask)
                             .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
-                        .setBufferSizeInBytes(maxOf(minimum * 2, rate * 2 / 5)).build()
+                        .setBufferSizeInBytes(maxOf(minimum * 2, rate * format.frameBytes / 5)).build()
                 } catch (_: IllegalArgumentException) { continue }
-                if (candidate.state == AudioRecord.STATE_INITIALIZED && candidate.bufferSizeInFrames <= rate) {
-                    record = candidate; break
+                catch (_: UnsupportedOperationException) { continue }
+                try {
+                    if (candidate.state == AudioRecord.STATE_INITIALIZED && candidate.bufferSizeInFrames in 1..rate &&
+                        candidate.sampleRate == rate && candidate.channelCount == format.channels &&
+                        candidate.audioFormat == AudioFormat.ENCODING_PCM_16BIT && candidate.setPreferredDevice(selected)) {
+                        record = candidate
+                        break
+                    }
+                } finally {
+                    if (record !== candidate) candidate.release()
                 }
-                candidate.release()
             }
-            val recorder = record ?: throw CaptureException("This input could not open mono PCM16 at 48,000 or 44,100 Hz.")
-            if (!recorder.setPreferredDevice(selected)) throw CaptureException("Android rejected the selected audio input. Select it again to retry.")
+            val recorder = record ?: throw CaptureException(if (usb)
+                "USB input requires mono or stereo PCM16 at 48 or 44.1 kHz. Check the selected device."
+                else "This input could not open mono PCM16 at 48,000 or 44,100 Hz.")
             val processing = mutableListOf<String>()
             fun effect(name: String, available: Boolean, create: () -> AudioEffect?) {
                 if (!available) { processing += "$name: unavailable"; return }
@@ -102,12 +115,17 @@ class AndroidMicrophoneCapture(context: Context) : TimestampedMicrophoneCapture,
             effect("AGC", AutomaticGainControl.isAvailable()) { AutomaticGainControl.create(recorder.audioSessionId) }
             effect("Noise suppression", NoiseSuppressor.isAvailable()) { NoiseSuppressor.create(recorder.audioSessionId) }
             effect("Echo cancellation", AcousticEchoCanceler.isAvailable()) { AcousticEchoCanceler.create(recorder.audioSessionId) }
-            val resampler = CaptureResampler(recorder.sampleRate)
-            val input = ShortArray(recorder.sampleRate / 50)
-            val timeline = CaptureTimestampSettler(recorder.sampleRate, recorder.bufferSizeInFrames)
+            val format = CaptureFormat(recorder.sampleRate, recorder.channelCount)
+            val adapter = CaptureAdapter(format, recorder.bufferSizeInFrames)
+            val input = ShortArray(format.rate / 50 * format.channels)
             val timestamp = AudioTimestamp()
-            var timestampConfirmed = false
-            var inputSamples = 0L; var outputSamples = 0L; var clipped = 0L
+            var clipped = 0L
+            fun checkUsbRoute() {
+                if (guard == null) return
+                val actual = recorder.routedDevice
+                val attached = devices.value.any { it.id == inputId && it.kind == AudioInputKind.USB }
+                guard.checkRoute(actual?.id, attached && (actual == null || actual.type == selected.type))
+            }
             var peak = -120.0; var energy = 0.0; var metered = 0
             var lastData = SystemClock.elapsedRealtime()
             var lastUpdate = lastData
@@ -117,34 +135,31 @@ class AndroidMicrophoneCapture(context: Context) : TimestampedMicrophoneCapture,
             while (currentCoroutineContext().isActive) {
                 val now = SystemClock.elapsedRealtime()
                 if (closed) throw CaptureException("Audio capture was closed.")
+                checkUsbRoute()
                 val count = recorder.read(input, 0, input.size, AudioRecord.READ_NON_BLOCKING)
                 if (count < 0) throw CaptureException("Audio input stopped (read error $count). Reconnect or select the input, then retry.")
-                if (count > 0) {
+                checkUsbRoute()
+                if (count % format.channels != 0) throw CaptureException("Incomplete audio frame. Restart capture.")
+                val frames = count / format.channels
+                if (guard != null && !guard.accept(frames)) {
+                    if (adapter.frames == 0L) adapter.skip(frames)
+                } else if (frames > 0) {
                     lastData = now
-                    val level = InputLevel.measure(input, count)
+                    val pcm = adapter.convert(input, count)
+                    val level = InputLevel.measure(input, frames)
                     peak = maxOf(peak, level.peakDbfs)
-                    // Combine the energy of every read in this UI interval, including quiet reads.
-                    energy += 10.0.pow(level.rmsDbfs / 10) * count
-                    metered += count; clipped += level.clipped; inputSamples += count
-                    val pcm = resampler.process(input, count)
-                    observe?.invoke(pcm)
-                    // Observe immediately; the settler still requires 500 ms of consistent
-                    // timestamps. A separate blind delay adds no validation and loses RX time.
+                    energy += 10.0.pow(level.rmsDbfs / 10) * frames
+                    metered += frames
+                    clipped += level.clipped
                     if (chunk != null && pcm.isNotEmpty()) {
-                        if (recorder.getTimestamp(timestamp, AudioTimestamp.TIMEBASE_BOOTTIME) == AudioRecord.SUCCESS && timestamp.nanoTime > 0) {
-                            val zero = timeline.stamp(CaptureTimestamp(timestamp.framePosition, timestamp.nanoTime), inputSamples,
-                                SystemClock.elapsedRealtimeNanos())
-                            if (zero != null) {
-                                timestampConfirmed = true
-                                chunk(TimedCaptureChunk(outputSamples, zero + outputSamples * 1_000_000_000L / 12000, pcm, timeline.driftPpm))
-                            }
-                        } else if (timestampConfirmed) {
-                            throw CaptureException("Android did not provide audio timestamps. UTC slots were discarded; restart capture.")
-                        } else timeline.reset()
-                        if (!timestampConfirmed && now - started > 3000)
-                            throw CaptureException("Audio timestamps did not stabilize within three seconds. UTC slots were discarded; restart capture.")
+                        val stamp = if (recorder.getTimestamp(timestamp, AudioTimestamp.TIMEBASE_BOOTTIME) == AudioRecord.SUCCESS &&
+                            timestamp.nanoTime > 0) CaptureTimestamp(timestamp.framePosition, timestamp.nanoTime) else null
+                        adapter.timed(pcm, stamp, SystemClock.elapsedRealtimeNanos())?.let(chunk)
+                        if (!adapter.ready && now - started > 3000)
+                            throw CaptureException("Audio timestamps did not stabilize within three seconds. UTC slots were discarded. Restart capture.")
                     }
-                    outputSamples += pcm.size; buffer.append(pcm)
+                    observe?.invoke(pcm)
+                    buffer.append(pcm)
                 }
                 if (now - lastData > 2000) throw CaptureException("No microphone samples arrived for two seconds. Check the input and retry.")
                 if (now - lastUpdate >= 100) {
@@ -164,9 +179,9 @@ class AndroidMicrophoneCapture(context: Context) : TimestampedMicrophoneCapture,
                         val route = CaptureRoute(label(actual), recorder.sampleRate, deviceFormat,
                             (if (source == MediaRecorder.AudioSource.UNPROCESSED) "Unprocessed" else "Voice recognition (fallback)") +
                                 " • reported source: ${config?.clientAudioSource ?: "unknown"}",
-                            processing.joinToString("; ") + "; reported device effects: $vendor. Vendor processing may remain.", recorder.bufferSizeInFrames)
+                            processing.joinToString("; ") + "; reported device effects: $vendor. Vendor processing may remain.", recorder.bufferSizeInFrames, format.channels)
                         val rms = if (metered > 0) maxOf(-120.0, 10 * kotlin.math.log10(energy / metered)) else -120.0
-                        update(CaptureMetrics(route, inputSamples, outputSamples, peak, rms, clipped, minOf(outputSamples, 60000).toInt()))
+                        update(CaptureMetrics(route, adapter.frames, adapter.produced, peak, rms, clipped, minOf(adapter.produced, 60000).toInt()))
                     }
                     lastUpdate = now; peak = -120.0; energy = 0.0; metered = 0
                 }
