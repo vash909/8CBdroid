@@ -15,7 +15,7 @@ system language. No connection or microphone session starts on launch.
 - **Received** shows the selected source, with estimated local SNR and desktop
   confidence/replay flags. The message details' **→ RX** changes the RX cursor; **Use peer** selects a
   complete local CB sender and suggests a reply, report, opposite period and TX
-  frequency without arming. **Sent** records only completed speaker audio.
+  frequency without arming. **Sent** records completed audio with its output and keying method.
 - Message rows use compact UTC/dB/Hz/text columns. Tap a row for its full text,
   source/confidence flags and country context. Local-message details retain
   **→ RX** and **Use peer**; both are also accessibility actions. Long text is
@@ -68,7 +68,7 @@ keyboard, the operating page scrolls so its controls remain reachable.
 | Operating profiles | Named radio/audio/LAN setups, save/apply, validation, discard/delete and disconnected startup. See [profiles](OPERATING_PROFILES.md). |
 | Logbook | Persistent pending reviews, saved/manual/imported contacts, edit/search, selected desktop previews, ADIF exchange and full-log backup/restore. |
 | Station | Persistent callsign and Maidenhead locator. |
-| Audio & source | Local audio versus LAN, actual Android input devices and Fast/Standard profile. USB RX is experimental and independent of CAT. Select an attached input and check the actual route in Microphone tools. Stereo uses the left channel. The manual output selects the phone speaker on Operate. |
+| Audio & source | Local audio versus LAN, actual Android input devices and Fast/Standard profile. USB RX is experimental and independent of CAT. Select an attached input and check the actual route in Microphone tools. Stereo uses the left channel. Choose the manual output type in Profiles and calibrate the device on Operate. |
 | Time synchronization | Regional/custom NTP server, NTP-first/GPS-first automatic startup and ten-minute retries, manual measurements/application and holdover status. |
 | WSJT-CB LAN | Desktop filter, UDP port, status, Replay and detailed decode history. |
 | USB / CAT | Explicit Hamlib catalog/search/details and software-only Dummy check, plus USB discovery, permission, explicit port selection and close. Serial settings come from the applied USB CAT profile. Choose the exact model, save and apply its profile, then request a one-shot frequency, mode and RX/TX reading where available. In RX, supported models offer explicit FT8 dial presets and, where supported, sideband selection with readback. |

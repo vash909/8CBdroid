@@ -107,7 +107,6 @@ fun AudioSourceSettings(source: OperatingSource, capture: CaptureUiState, onSour
     }
     HorizontalDivider()
     Text("Audio output", style = MaterialTheme.typography.titleMedium)
-    OutlinedTextField(value = "Phone speaker / USB output", onValueChange = {}, enabled = false,
-        label = { Text("Transmit audio") }, modifier = Modifier.fillMaxWidth())
-    Text("Live transmit output is unavailable. Message tools offers an explicit phone-speaker preview.", style = MaterialTheme.typography.bodySmall, color = RadioColors.muted)
+    Text("Choose the output type in Profiles. Select and calibrate the device in Operate for manual TX. LAN is receive-only.",
+        style = MaterialTheme.typography.bodySmall, color = RadioColors.muted)
 }

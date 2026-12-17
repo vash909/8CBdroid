@@ -23,7 +23,6 @@ import net.vash.ft8cbdroid.audio.CaptureViewModel
 import net.vash.ft8cbdroid.lan.LanViewModel
 import net.vash.ft8cbdroid.audio.AndroidAudioPreview
 import net.vash.ft8cbdroid.core.audio.AudioInputKind
-import net.vash.ft8cbdroid.core.profile.ProfileAudioRoute
 import net.vash.ft8cbdroid.dsp.NativeFt8Engine
 import net.vash.ft8cbdroid.logbook.*
 import net.vash.ft8cbdroid.operate.*
@@ -57,13 +56,14 @@ class ReceiveRuntime(private val app: Application) : ViewModelStoreOwner {
             { station.uiState.value.saved?.callsign }, logbook::reload)
     } })[LogTransferViewModel::class.java] }
     val manual: ManualOperatingViewModel by lazy { ViewModelProvider(this, viewModelFactory { initializer {
-        ManualOperatingViewModel(NativeFt8Engine(), AndroidAudioPreview(app), audioCoordinator, time.clock,
+        ManualOperatingViewModel(NativeFt8Engine(), AndroidAudioPreview(app, allowUsb = true), audioCoordinator, time.clock,
             receiveReady = {
                 val input = capture.uiState.value
                 hasMicrophonePermission() && session.uiState.value.let {
                     it.phase == ReceivePhase.RUNNING && it.source == ReceiveSource.MICROPHONE
                 } && input.phase == CapturePhase.CAPTURING && input.decodeLive &&
-                    input.inputs.any { it.id == input.selectedId && it.kind == AudioInputKind.PHONE }
+                    input.inputs.any { it.id == input.selectedId && it.kind == manual.uiState.value.route.input &&
+                        (it.kind != AudioInputKind.USB || input.metrics?.route?.input == it) }
             }, prepareOutput = { outputCleanup(true); lan.stopForProfile() }, reception = capture.controls,
             prepareAutomaticReceive = { prepareAutomaticReceive() },
             awaitAutomaticRecovery = { capture.awaitAutomaticRecovery() }, completedQso = logbook::completed,
@@ -159,10 +159,10 @@ class ReceiveRuntime(private val app: Application) : ViewModelStoreOwner {
                         capture.changeStation(saved.saved.callsign.takeIf { it.isNotBlank() })
                         val selected = input.inputs.firstOrNull { it.id == input.selectedId }
                         // Catalog/draft work does not replace the applied setup. Saved station changes still invalidate TX immediately.
-                        manual.context(saved.saved, profile.applied != null && !profile.receiveLan &&
-                            selected?.kind == AudioInputKind.PHONE && profile.applied?.audioInput == ProfileAudioRoute.PHONE &&
-                            profile.applied.audioOutput == ProfileAudioRoute.PHONE,
-                            profile.applied?.referenceFrequencyHz ?: 27_265_000L, profile.revision to input.selectedId)
+                        val route = profile.applied?.let { ManualRoute.from(it) }
+                        manual.context(saved.saved, route != null && !profile.receiveLan && selected?.kind == route.input,
+                            profile.applied?.referenceFrequencyHz ?: 27_265_000L, profile.revision to input.selectedId,
+                            route ?: ManualRoute())
                     }
                 }
         }
@@ -227,7 +227,7 @@ class ReceiveRuntime(private val app: Application) : ViewModelStoreOwner {
     fun foreground(active: Boolean) {
         visibility.value = active
         time.foreground(active || session.uiState.value.active)
-        if (!active && !operating.authorized(session.uiState.value) && manual.uiState.value.phase != ManualPhase.TIME_SYNC)
+        if (!active && (!manual.uiState.value.route.acoustic || !operating.authorized(session.uiState.value)) && manual.uiState.value.phase != ManualPhase.TIME_SYNC)
             manual.stop("Foreground-only output stopped. Start RX and enable TX explicitly to continue across screens.")
     }
     @Suppress("DEPRECATION") // Check our own app-op on every supported API, including pre-29 phones.

@@ -29,16 +29,23 @@ data class ManualActions(
 @Composable
 fun ManualOperatingPanel(state: ManualOperatingState, actions: ManualActions) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Phone audio operation", style = MaterialTheme.typography.titleMedium)
-        Text("Phone speaker → radio microphone / VOX. Set the radio dial and mode manually. Audio output does not confirm radio TX or a completed QSO. Keep this page visible.", style = MaterialTheme.typography.bodySmall)
-        Text("AutoSeq: ${state.autoSequence.reason} · sent ${state.autoSequence.transmissions}")
-        Text("Hold a received local station row to select its sender and start Auto answer. A short tap only opens details.", style = MaterialTheme.typography.bodySmall)
-        if (state.autoSequence.active) OutlinedButton(onClick = actions.stopAutomatic) { Text("Stop AutoSeq") }
-        else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { actions.startAutomatic(true) }, enabled = state.canArm) { Text("Auto CQ") }
-            OutlinedButton(onClick = { actions.startAutomatic(false) }, enabled = state.canArm && state.peer.isNotEmpty()) { Text("Auto answer") }
+        if (state.route.acoustic) {
+            Text("Phone audio operation", style = MaterialTheme.typography.titleMedium)
+            Text("Phone speaker → radio microphone / VOX. Set the radio dial and mode manually. Audio output does not confirm radio TX or a completed QSO.", style = MaterialTheme.typography.bodySmall)
+            Text("AutoSeq: ${state.autoSequence.reason} · sent ${state.autoSequence.transmissions}")
+            Text("Hold a received local station row to select its sender and start Auto answer. A short tap only opens details.", style = MaterialTheme.typography.bodySmall)
+            if (state.autoSequence.active) OutlinedButton(onClick = actions.stopAutomatic) { Text("Stop AutoSeq") }
+            else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { actions.startAutomatic(true) }, enabled = state.canArm) { Text("Auto CQ") }
+                OutlinedButton(onClick = { actions.startAutomatic(false) }, enabled = state.canArm && state.peer.isNotEmpty()) { Text("Auto answer") }
+            }
+            Text("Auto CQ tries up to 20 calls. Once a peer is selected, AutoSeq allows three sends per message, two minutes without progress and four minutes per exchange. Edits or Stop cancel it; it never restarts itself.", style = MaterialTheme.typography.bodySmall)
+        } else {
+            Text(state.route.label, style = MaterialTheme.typography.titleMedium)
+            Text("Experimental · manual only. Keep the app visible. Stop and verify RX on the radio if interrupted.", style = MaterialTheme.typography.bodySmall)
+            if (state.route.cat) Text("Before each slot, open USB / CAT and read RX at ${state.referenceDialHz} Hz in USB mode. Send one slot will key the radio.")
+            else Text("Set the radio dial, mode and VOX manually. Audio playback does not confirm RF output.")
         }
-        Text("Auto CQ tries up to 20 calls. Once a peer is selected, AutoSeq allows three sends per message, two minutes without progress and four minutes per exchange. Edits or Stop cancel it; it never restarts itself.", style = MaterialTheme.typography.bodySmall)
         state.qso?.let { qso ->
             Text("QSO: ${qso.phase.name.lowercase().replace('_', ' ')} · ${qso.peer ?: "No peer"}")
             state.suggestion?.let { suggestion ->
@@ -84,15 +91,15 @@ fun ManualOperatingPanel(state: ManualOperatingState, actions: ManualActions) {
         state.outputs.forEach { output ->
             FilterChip(selected = output.id == state.outputId, onClick = { actions.output(output.id) }, label = { Text(output.label) })
         }
-        OutlinedButton(onClick = { actions.output(null) }, enabled = state.outputId != null) { Text("Clear operating speaker") }
+        OutlinedButton(onClick = { actions.output(null) }, enabled = state.outputId != null) { Text("Clear operating output") }
         OutlinedTextField(state.level, actions.level, label = { Text("TX audio level (%)") }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = actions.calibrate, enabled = state.available && !state.busy && state.outputId != null) { Text("Calibrate speaker") }
-            OutlinedButton(onClick = actions.tone, enabled = state.available && !state.busy && state.outputId != null) { Text("Test tone · 2 s") }
+            OutlinedButton(onClick = actions.calibrate, enabled = state.available && !state.busy && state.outputId != null) { Text(if (state.route.usbOutput) "Calibrate USB" else "Calibrate speaker") }
+            if (state.route.acoustic) OutlinedButton(onClick = actions.tone, enabled = state.available && !state.busy && state.outputId != null) { Text("Test tone · 2 s") }
         }
-        state.latency?.let { Text(java.lang.String.format(java.util.Locale.ROOT, "Speaker latency: %.1f ms · valid for 20 minutes", it.nanos / 1e6)) }
+        state.latency?.let { Text(java.lang.String.format(java.util.Locale.ROOT, "Output latency: %.1f ms · valid for 20 minutes", it.nanos / 1e6)) }
         state.validation?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-        Text("Each completed speaker slot disables TX. Choose and enable the next message manually; an unused TX arm expires after two minutes. The session continues across screens, rotation and screen-off. Stop, edits, profile changes or audio/time errors disarm TX; interrupted slots are not added to Sent.", style = MaterialTheme.typography.bodySmall)
+        Text("Each completed audio slot disables TX. Choose and enable the next message manually; an unused TX arm expires after two minutes. Stop, edits, profile changes or audio/time errors disarm TX; interrupted slots are not added to Sent.", style = MaterialTheme.typography.bodySmall)
     }
 }

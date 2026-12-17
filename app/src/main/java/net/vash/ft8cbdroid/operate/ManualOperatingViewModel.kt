@@ -6,6 +6,9 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import net.vash.ft8cbdroid.core.*
 import net.vash.ft8cbdroid.core.audio.*
+import net.vash.ft8cbdroid.core.radio.ScheduledPtt
+import net.vash.ft8cbdroid.core.profile.OperatingProfile
+import net.vash.ft8cbdroid.core.profile.ProfileAudioRoute
 import net.vash.ft8cbdroid.core.message.*
 import net.vash.ft8cbdroid.core.time.ReceiveClock
 import net.vash.ft8cbdroid.core.qso.*
@@ -13,9 +16,27 @@ import net.vash.ft8cbdroid.core.logbook.*
 import net.vash.ft8cbdroid.audio.CapturePhase
 import net.vash.ft8cbdroid.audio.CaptureUiState
 
+data class ManualRoute(val input: AudioInputKind = AudioInputKind.PHONE, val usbOutput: Boolean = false,
+    val cat: Boolean = false) {
+    val acoustic get() = input == AudioInputKind.PHONE && !usbOutput && !cat
+    val label get() = (if (usbOutput) "USB audio" else "Phone speaker") + if (cat) " · CAT PTT" else " · VOX"
+
+    companion object {
+        fun from(profile: OperatingProfile): ManualRoute? {
+            if (profile.mode == ConnectionMode.WSJT_CB_LAN || profile.audioOutput == ProfileAudioRoute.WIRED) return null
+            val input = when (profile.audioInput) {
+                ProfileAudioRoute.PHONE -> AudioInputKind.PHONE
+                ProfileAudioRoute.USB -> AudioInputKind.USB
+                ProfileAudioRoute.WIRED -> return null
+            }
+            return ManualRoute(input, profile.audioOutput == ProfileAudioRoute.USB, profile.mode == ConnectionMode.USB_CAT)
+        }
+    }
+}
+
 enum class ManualPhase { IDLE, CALIBRATING, GENERATING, WAITING, PLAYING, TONE, TIME_SYNC }
 data class SentAudio(val utcMillis: Long, val text: String, val payload: Ft8Payload77,
-    val frequencyHz: Float, val referenceDialHz: Long, val peer: String, val frames: Long)
+    val frequencyHz: Float, val referenceDialHz: Long, val peer: String, val frames: Long, val route: ManualRoute = ManualRoute())
 data class ManualOperatingState(
     val station: StationIdentity? = null, val available: Boolean = false,
     val referenceDialHz: Long = 27_265_000, val peer: String = "", val report: String = "-07",
@@ -24,7 +45,7 @@ data class ManualOperatingState(
     val period: SlotPeriod = SlotPeriod.EVEN, val outputs: List<PreviewOutput> = emptyList(),
     val outputId: Int? = null, val latency: OutputLatency? = null, val armed: Boolean = false,
     val busy: Boolean = false, val phase: ManualPhase = ManualPhase.IDLE, val queuedUtcMillis: Long? = null,
-    val queuedTimeRevision: Long? = null,
+    val queuedTimeRevision: Long? = null, val route: ManualRoute = ManualRoute(),
     val playback: PreviewReport? = null, val sent: List<SentAudio> = emptyList(),
     val error: String? = null, val notice: String? = null,
     val autoSequence: CbAutoSequenceState = CbAutoSequenceState(),
@@ -34,7 +55,7 @@ data class ManualOperatingState(
     val packed get() = CbMessageCodec.pack(text, if (freeText) EncodingMode.FREE_TEXT else EncodingMode.AUTOMATIC)
     val templates get() = runCatching { manualMessages(requireNotNull(station), peer, report.toInt()) }.getOrDefault(emptyMap())
     val validation: String? get() = runCatching {
-        require(available) { "Select a Phone input/output profile and the built-in microphone." }
+        require(available) { "Apply a local phone or USB audio profile and select its matching input." }
         require(station?.isValid == true) { "Save a complete CB callsign and locator in Station first." }
         require(peer.isEmpty() || CbCallsign.isValid(peer) && peer != station.callsign) { "Enter a complete CB peer different from your own callsign." }
         require(choice == ManualMessage.CQ || choice == ManualMessage.CUSTOM || peer.isNotEmpty()) { "Select or enter a CB peer first." }
@@ -43,8 +64,8 @@ data class ManualOperatingState(
         val encoded = packed
         require(encoded is PackResult.Encoded) { (encoded as PackResult.Unsupported).reason }
         require(!encoded.contentChanged || acceptChanges) { "Confirm the encoded content changes before enabling TX." }
-        require(outputs.any { it.id == outputId }) { "Select the phone speaker explicitly." }
-        require(latency != null) { "Measure speaker latency first." }
+        require(outputs.any { it.id == outputId && it.usb == route.usbOutput }) { "Select the operating output explicitly." }
+        require(latency != null) { "Measure output latency first." }
     }.exceptionOrNull()?.message
     val canArm get() = !busy && validation == null
 }
@@ -65,6 +86,7 @@ class ManualOperatingViewModel(
 ) : ViewModel() {
     private val state = MutableStateFlow(ManualOperatingState())
     val uiState = state.asStateFlow()
+    private var armedPtt: ScheduledPtt? = null
     private var job: Job? = null
     private var guard: Job? = null
     @Volatile private var revision = 0L
@@ -99,6 +121,7 @@ class ManualOperatingViewModel(
     private fun startAutomatic(calling: Boolean, responseUtcMillis: Long?) {
         if (state.value.busy || state.value.autoSequence.active) return
         try {
+            require(state.value.route.acoustic) { "AutoSeq requires phone audio with VOX." }
             require(state.value.canArm) { state.value.validation.orEmpty() }
             readyClock(); require(receiveReady()) { "Start live RX before AutoSeq." }
             authorizeOutput(ManualPhase.GENERATING)
@@ -187,7 +210,7 @@ class ManualOperatingViewModel(
         }
         val active = state.value.available && !state.value.busy && !input.outputBusy && input.phase == CapturePhase.CAPTURING && input.decodeLive && input.receiveRun > 0 &&
             input.receiveTimeRevision == mapping?.revision && mapping != null &&
-            input.inputs.any { it.id == input.selectedId && it.kind == AudioInputKind.PHONE }
+            input.inputs.any { it.id == input.selectedId && it.kind == state.value.route.input }
         if (!active) {
             if (receivingRun != null && !state.value.busy) {
                 qso.abort(); resetLogTracking(); state.value = state.value.copy(qsoNotice = "Local reception ended. Start a new QSO explicitly.")
@@ -236,21 +259,23 @@ class ManualOperatingViewModel(
             freeText = false, acceptChanges = false, error = null)
     }
     init { viewModelScope.launch {
-        player.outputs.collect { outputs ->
+        player.outputs.collect { inventory ->
+            val outputs = inventory.filter { it.usb == state.value.route.usbOutput }
             if (state.value.outputs != outputs) {
-                stop("Speaker inventory changed. Select and calibrate again.")
+                stop("Output inventory changed. Select and calibrate again.")
                 state.value = state.value.copy(outputs = outputs, outputId = null, latency = null)
             }
         }
     } }
-    fun context(station: StationIdentity?, available: Boolean, dialHz: Long, key: Any) {
+    fun context(station: StationIdentity?, available: Boolean, dialHz: Long, key: Any, route: ManualRoute = ManualRoute()) {
         val normalized = station?.normalized()
-        val next = listOf(normalized, available, dialHz, key)
+        val next = listOf(normalized, available, dialHz, key, route)
         if (next == contextKey) return
         val changedStation = state.value.station != normalized
         contextKey = next
-        stop("Operating setup changed. Select the speaker, calibrate and enable TX again.")
+        stop("Operating setup changed. Select the output, calibrate and enable TX again.")
         state.value = state.value.copy(station = normalized, available = available, referenceDialHz = dialHz,
+            route = route, outputs = player.outputs.value.filter { it.usb == route.usbOutput },
             outputId = null, latency = null, peer = if (changedStation) "" else state.value.peer,
             sent = if (changedStation) emptyList() else state.value.sent, acceptChanges = false)
         advisor = normalized?.takeIf { it.isValid && available }?.let { CbQsoAdvisor(it, state.value.report.toIntOrNull()?.coerceIn(-50, 99) ?: -7) }
@@ -282,7 +307,7 @@ class ManualOperatingViewModel(
     }
     /** A long press is an explicit Auto answer start, not a passive selection or restored intent. */
     fun answerDecode(row: LiveDecodeRow): Boolean {
-        if (state.value.busy || state.value.autoSequence.active) return false
+        if (!state.value.route.acoustic || state.value.busy || state.value.autoSequence.active) return false
         try {
             val input = requireNotNull(lastInput) { "Start live local RX before answering." }
             val mapping = clock.snapshot()
@@ -341,14 +366,18 @@ class ManualOperatingViewModel(
         requireNotNull(value.latency).validate(clock.source.read().monotonicNanos, requireNotNull(value.outputId))
         return clock.revision
     }
-    fun enableTx() {
+    fun enableTx(ptt: ScheduledPtt? = null) {
         if (state.value.autoSequence.active) { stop("AutoSeq disabled by operator."); return }
         if (state.value.armed) { stop("TX disabled."); return }
         if (!state.value.canArm) { state.value = state.value.copy(error = state.value.validation); return }
         try {
-            require(receiveReady()) { "Start live FT8 RX on the built-in microphone before enabling TX." }
+            require(receiveReady()) { "Start live FT8 RX on the selected input before enabling TX." }
+            require(state.value.route.cat == (ptt != null)) {
+                "Open USB / CAT and read RX on the profile dial in USB mode with a supported PTT model."
+            }
             val clockRevision = readyClock()
             authorizeOutput(ManualPhase.WAITING)
+            armedPtt = ptt
             val armedAt = clock.source.read().monotonicNanos
             state.value = state.value.copy(armed = true, error = null, notice = "One message armed. Press Send one slot; nothing repeats automatically.")
             guard?.cancel()
@@ -364,7 +393,7 @@ class ManualOperatingViewModel(
                     } catch (error: Exception) { stop(error.message ?: "TX interlock changed.") }
                 }
             }
-        } catch (error: Exception) { state.value = state.value.copy(error = error.message ?: "Synchronize NTP/GPS and calibrate the speaker first.") }
+        } catch (error: Exception) { state.value = state.value.copy(error = error.message ?: "Synchronize NTP/GPS and calibrate the output first.") }
     }
     fun calibrate() {
         stopAutomatic("Calibration selected. AutoSeq off.")
@@ -386,6 +415,7 @@ class ManualOperatingViewModel(
         stopAutomatic("Test tone selected. AutoSeq off.")
         val value = state.value
         if (value.busy || !value.available) return
+        if (!value.route.acoustic) return
         val id = value.outputId ?: return
         val settings = try { Ft8GenerationSettings(value.frequency.toFloat(), value.level.toFloat() / 100) }
         catch (_: Exception) { state.value = value.copy(error = "Enter an audio frequency from 200 to 2900 Hz and level from 1 to 100%."); return }
@@ -400,6 +430,11 @@ class ManualOperatingViewModel(
         if (!value.armed || value.busy) return
         try { require(value.validation == null) { value.validation.orEmpty() }; readyClock(); require(receiveReady()) { "Start RX before sending." } }
         catch (error: Exception) { stop(error.message ?: "TX interlock changed."); return }
+        val ptt = armedPtt
+        if (value.route.cat != (ptt != null) || (automaticUtc != null && !value.route.acoustic)) {
+            stop("Operating route changed. Enable TX again.")
+            return
+        }
         val encoded = value.packed as PackResult.Encoded
         val settings = Ft8GenerationSettings(value.frequency.toFloat(), value.level.toFloat() / 100)
         val id = requireNotNull(value.outputId)
@@ -425,12 +460,21 @@ class ManualOperatingViewModel(
                 final = report
                 state.update { if (ticket == revision) it.copy(playback = report, phase = if (report.playedFrames > 0) ManualPhase.PLAYING else it.phase) else it }
             }
-            if (automaticUtc == null) player.playScheduled(pcm, id, PreviewSettings(), plan, clock, observe)
-            else player.playWaveform(pcm, id, plan, clock, observe)
+            val play: suspend () -> Unit = {
+                if (automaticUtc == null) player.playScheduled(pcm, id, PreviewSettings(), plan, clock, observe)
+                else player.playWaveform(pcm, id, plan, clock, observe)
+            }
+            if (ptt == null) play() else ptt.play(plan, clock, play)
             currentCoroutineContext().ensureActive()
             val report = requireNotNull(final)
             val expectedFrames = if (automaticUtc == null) Ft8PcmSlot.sampleCount else 161280
             require(report.writtenFrames == expectedFrames && report.playedFrames >= expectedFrames) { "The complete FT8 waveform was not played. Nothing added to Sent." }
+            if (!value.route.acoustic) {
+                require(report.scheduledUtcMillis == plan.utcMillis && report.firstFrameErrorMillis?.let { it in -75.0..75.0 } == true &&
+                    player.outputs.value.any { it.id == id && it in value.outputs }) {
+                    "Output timing or route changed. Nothing added to Sent."
+                }
+            }
             if (ticket == revision && qsoTicket != null && advisor === qsoOwner) {
                 if (qsoOwner?.sent(qsoTicket, plan.utcMillis) == true) {
                     lastTrackedAudioHz = settings.audioFrequencyHz.toInt(); lastTrackedDialHz = value.referenceDialHz
@@ -443,8 +487,8 @@ class ManualOperatingViewModel(
                 }
             }
             if (ticket == revision) state.value = state.value.copy(sent = (listOf(SentAudio(plan.utcMillis, encoded.transmittedText,
-                encoded.payload, settings.audioFrequencyHz, value.referenceDialHz, value.peer, report.playedFrames)) + state.value.sent).take(30),
-                notice = if (automaticUtc == null) "Speaker slot completed. TX is disabled; choose and enable the next message manually."
+                encoded.payload, settings.audioFrequencyHz, value.referenceDialHz, value.peer, report.playedFrames, value.route)) + state.value.sent).take(30),
+                notice = if (automaticUtc == null) "Audio slot completed. TX is disabled; choose and enable the next message manually."
                     else if (state.value.autoSequence.active) "FT8 waveform completed. AutoSeq is waiting for the peer."
                     else state.value.autoSequence.reason)
         }
@@ -500,6 +544,7 @@ class ManualOperatingViewModel(
     }
     private fun invalidateOutput() {
         advisor?.cancelPending(); publishQso()
+        armedPtt = null
         revision++; guard?.cancel(); guard = null
         job?.cancel()
     }

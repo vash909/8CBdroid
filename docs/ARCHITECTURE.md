@@ -263,8 +263,7 @@ with bounded writes, focus/route checks and cancellation cleanup. The ViewModel
 uses the JVM `PhoneAudioCoordinator` to block microphone starts and join receive
 cleanup before calibration, waiting or playback. Recovery is opt-in, follows
 output cleanup and a 500 ms tail guard, and uses a one-use configuration-bound
-attempt. USB handles cannot alias speaker IDs. USB output is restricted to this
-foreground tool. The streaming writer admits only leading silence until the
+attempt. USB handles cannot alias speaker IDs. Manual Operate shares the USB output backend. The streaming writer admits only leading silence until the
 selected route and any scheduled timestamp checks pass. No stale permission callback or failed/cancelled output may restart
 input. See [audio preview](AUDIO_PREVIEW.md) and [phone audio](PHONE_AUDIO.md).
 
@@ -277,7 +276,8 @@ owns the operating ViewModel and log completion callback, so no Activity is need
 for execution. Explicit output authorization belongs to one microphone-service
 generation and requires successful mediaPlayback promotion. Stop invalidates it
 before joined cleanup; no output state is persisted. [Continuous sessions](CONTINUOUS_RECEPTION.md)
-cover RX and operating TX; Message tools output remains foreground-only. Manual CAT changes are isolated from operating TX. Only the separate Message tools CAT queue uses
+cover RX and acoustic VOX TX. Hardware sends require Operate to remain visible.
+Both manual CAT and the foreground Message tools CAT queue use
 `ScheduledPtt`. It claims the same audio owner, consumes one USB snapshot
 and holds the serial lock through the scheduled output and release check.
 A sibling coroutine runs the release path on cancellation or watchdog expiry,

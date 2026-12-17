@@ -19,6 +19,8 @@ import java.time.Instant
 import kotlinx.coroutines.test.*
 import net.vash.ft8cbdroid.core.*
 import net.vash.ft8cbdroid.core.audio.*
+import net.vash.ft8cbdroid.core.profile.*
+import net.vash.ft8cbdroid.core.radio.ScheduledPtt
 import net.vash.ft8cbdroid.core.message.*
 import net.vash.ft8cbdroid.core.time.*
 import org.junit.*
@@ -479,5 +481,94 @@ class ManualOperatingViewModelTest {
         assertEquals(CbQsoPhase.ABORTED, vm.uiState.value.qso?.phase); assertNull(vm.uiState.value.qso?.pending)
         assertNull(vm.uiState.value.suggestion)
         vm.stop(); runCurrent(); assertTrue(vm.uiState.value.sent.isEmpty())
+    }
+    @Test fun profileRoutesKeepAudioIndependentOfKeying() {
+        val usb = ProfileAudioRoute.USB
+        val profile = OperatingProfile(audioInput = usb, audioOutput = usb)
+        assertEquals(ManualRoute(AudioInputKind.USB, true), ManualRoute.from(profile))
+        assertEquals(ManualRoute(cat = true), ManualRoute.from(OperatingProfile(mode = ConnectionMode.USB_CAT)))
+        assertNull(ManualRoute.from(profile.copy(mode = ConnectionMode.WSJT_CB_LAN)))
+        assertNull(ManualRoute.from(profile.copy(audioOutput = ProfileAudioRoute.WIRED)))
+        assertNull(ManualRoute.from(profile.copy(audioInput = ProfileAudioRoute.WIRED)))
+    }
+
+    private suspend fun TestScope.hardware(player: Player, route: ManualRoute): ManualOperatingViewModel {
+        player.outputs.value += PreviewOutput(-4, "USB", usb = true)
+        val vm = model(player = player)
+        runCurrent()
+        vm.context(StationIdentity("1AT106", "JN45"), true, 27_265_000, 2, route)
+        val id = if (route.usbOutput) -4 else 3
+        vm.output(if (route.usbOutput) 3 else -4)
+        assertNull(vm.uiState.value.outputId)
+        vm.output(id); vm.calibrate(); advanceTimeBy(501); runCurrent()
+        assertTrue(vm.uiState.value.canArm)
+        vm.startAutomatic(true); vm.testTone(); runCurrent()
+        assertFalse(vm.uiState.value.autoSequence.active)
+        assertEquals(0, player.tones)
+        return vm
+    }
+
+    @Test fun manualUsbVoxNeverKeysAndReopensOnlyAfterCompleteAudio() = runTest(dispatcher) {
+        val player = Player()
+        val route = ManualRoute(AudioInputKind.USB, true)
+        val vm = hardware(player, route)
+        vm.enableTx(ScheduledPtt { _, _, _ -> error("Unexpected key") })
+        assertFalse(vm.uiState.value.armed)
+        vm.enableTx(); vm.send(); runCurrent()
+        assertFalse(receiving)
+        advanceUntilIdle()
+        assertTrue(receiving)
+        assertEquals(-4, player.lastPlan?.latency?.outputId)
+        assertEquals(route, vm.uiState.value.sent.single().route)
+        assertFalse(vm.uiState.value.armed)
+    }
+
+    @Test fun catRequiresOneExplicitPermitAndReleaseBeforeCommit() = runTest(dispatcher) {
+        for (route in listOf(ManualRoute(cat = true), ManualRoute(AudioInputKind.USB, true, true))) {
+            val player = Player()
+            val vm = hardware(player, route)
+            vm.enableTx(); vm.send(); runCurrent()
+            assertFalse(vm.uiState.value.armed)
+            assertEquals(0, player.slots)
+            var released = false
+            vm.enableTx(ScheduledPtt { _, _, play ->
+                assertFalse(receiving)
+                play()
+                assertFalse(receiving)
+                assertTrue(vm.uiState.value.sent.isEmpty())
+                released = true
+            })
+            assertEquals(0, player.slots)
+            vm.send(); advanceUntilIdle()
+            assertTrue(released && receiving)
+            assertEquals(route, vm.uiState.value.sent.single().route)
+            assertEquals(27_265_000L, vm.uiState.value.sent.single().referenceDialHz)
+            vm.enableTx()
+            assertFalse(vm.uiState.value.armed)
+        }
+    }
+
+    @Test fun failedReleaseNeverCommitsOrResumes() = runTest(dispatcher) {
+        val vm = hardware(Player(), ManualRoute(cat = true))
+        vm.enableTx(ScheduledPtt { _, _, play -> play(); throw SchedulingException("RX uncertain") })
+        vm.send(); advanceUntilIdle()
+        assertEquals("RX uncertain", vm.uiState.value.error)
+        assertFalse(receiving)
+        assertTrue(vm.uiState.value.sent.isEmpty())
+    }
+
+    @Test fun usbDetachCancelsKeyingAndNeverSelectsTheSpeaker() = runTest(dispatcher) {
+        val player = Player()
+        val vm = hardware(player, ManualRoute(AudioInputKind.USB, true, true))
+        var released = false
+        vm.enableTx(ScheduledPtt { _, _, play -> try { play() } finally { released = true } })
+        vm.send(); runCurrent()
+        player.outputs.value = player.outputs.value.filterNot { it.usb }
+        advanceUntilIdle()
+        assertTrue(released)
+        assertFalse(receiving)
+        assertTrue(vm.uiState.value.sent.isEmpty())
+        assertNull(vm.uiState.value.latency)
+        assertNull(vm.uiState.value.outputId)
     }
 }

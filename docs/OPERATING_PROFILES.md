@@ -19,8 +19,9 @@ TX off. A profile is configuration, not a connection or hardware qualification.
 4. Choose input and output route types independently of CAT. Input preference
    selects an available Android input of that type. If absent, reception is
    unavailable until the route appears or you explicitly select another input.
-   Output preferences are saved for later operating backends; the separate bench
-   speaker preview still requires an explicit device selection. Nothing keys VOX.
+   [Manual operation](MANUAL_OPERATION.md) requires the matching input and
+   filters outputs by the applied preference. Select and calibrate a device
+   explicitly. Wired analog routes are unsupported. Configure VOX on the radio.
 5. Choose Fast/Standard decoding and the LAN listen port/optional desktop IPv4
    filter. A blank filter accepts a desktop from any address. Profiles use the
    existing IPv4 LAN contract; NTP's separate custom field accepts IP/hostname.
@@ -72,7 +73,7 @@ changed device IDs. On a phone also verify:
   actual configuration and idle TX state after each operation and cold restart.
 - Invalid name/port/rate/address, duplicate names, unsaved-edit discard, delete
   confirmation/cancel and model search/selection.
-- A missing USB audio input disables capture without selecting the phone mic. Choose explicitly when multiple USB inputs match. The output preference never selects a device automatically. Select and calibrate the actual USB output in Message tools.
+- A missing USB audio input disables capture without selecting the phone mic. Choose explicitly when multiple USB inputs match. The output preference never selects a device automatically. Select and calibrate the actual USB output in Operate or Message tools.
 - Actual microphone Monitor stops before profile application; actual UDP status
   arrives only after explicit Start RX with the saved endpoint.
 - Rotation/navigation retain drafts, background/process recreation do not start

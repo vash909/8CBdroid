@@ -35,6 +35,8 @@ import net.vash.ft8cbdroid.hamlib.NativeRadioReader
 import net.vash.ft8cbdroid.radio.HamlibViewModel
 import net.vash.ft8cbdroid.core.radio.RadioSnapshot
 import net.vash.ft8cbdroid.core.*
+import net.vash.ft8cbdroid.core.audio.*
+import net.vash.ft8cbdroid.operate.*
 import net.vash.ft8cbdroid.core.profile.*
 import net.vash.ft8cbdroid.profile.ProfilesUiState
 import net.vash.ft8cbdroid.usb.*
@@ -225,10 +227,18 @@ class UsbSerialPhoneChecks(private val test: Instrumentation, private val run: S
                     click("Queue with CAT PTT…")
                     click("Cancel")
                     check(model.ptt.value == PttPhase.IDLE && peer.getInputStream().available() == 0)
-                    fun key() {
-                        click("Queue with CAT PTT…")
-                        syncFixture()
-                        click("Transmit one slot")
+                    fun key(manual: ManualOperatingViewModel? = null) {
+                        if (manual == null) {
+                            click("Queue with CAT PTT…")
+                            syncFixture()
+                            click("Transmit one slot")
+                        } else test.runOnMainSync {
+                            syncFixture()
+                            check(model.manualPtt(27045000) == null)
+                            manual.enableTx(requireNotNull(model.manualPtt(profile.referenceFrequencyHz)))
+                            check(manual.uiState.value.armed) { manual.uiState.value.error.orEmpty() }
+                            manual.send()
+                        }
                         await("PTT queued") { model.ptt.value == PttPhase.WAITING }
                         peer.soTimeout = 10000
                         status()
@@ -245,6 +255,43 @@ class UsbSerialPhoneChecks(private val test: Instrumentation, private val run: S
                     check(wave.error == null && (wave.playback?.playedFrames ?: 0) >= 180000) { wave.error.orEmpty() }
                     check(model.ptt.value == PttPhase.IDLE && model.serial.value.snapshot == null)
                     report.put("ptt_speaker_frames", wave.playback?.playedFrames)
+                    click("Read radio status")
+                    status()
+                    await("read for manual slot") { model.serial.value.snapshot != null }
+                    // Real Android speaker and NewCAT loopback. RX ownership is simulated.
+                    var receiving = true
+                    val coordinator = PhoneAudioCoordinator(object : PhoneAudioReceiver {
+                        override fun blockStarts(blocked: Boolean) = Unit
+                        override suspend fun pause(): () -> Boolean {
+                            check(receiving)
+                            receiving = false
+                            return { receiving = true; true }
+                        }
+                    })
+                    lateinit var manual: ManualOperatingViewModel
+                    test.runOnMainSync {
+                        val factory = viewModelFactory { initializer {
+                            ManualOperatingViewModel(NativeFt8Engine(), AndroidAudioPreview(context, allowUsb = true),
+                                coordinator, clock, { receiving })
+                        } }
+                        manual = ViewModelProvider(current, factory)["manual-cat", ManualOperatingViewModel::class.java]
+                        manual.context(StationIdentity("1AT106", "JN45"), true, profile.referenceFrequencyHz, 1,
+                            requireNotNull(ManualRoute.from(profile)))
+                        manual.level("1")
+                        manual.output(manual.uiState.value.outputs.first().id)
+                        manual.calibrate()
+                    }
+                    await("manual calibration") { !manual.uiState.value.busy }
+                    key(manual)
+                    peer.soTimeout = 19000
+                    answer("TX0;", "")
+                    answer("TX;", "TX0;")
+                    await("manual recovery") { !manual.uiState.value.busy }
+                    val result = manual.uiState.value
+                    check(result.error == null && receiving && !result.armed) { result.error.orEmpty() }
+                    check(result.sent.single().route.cat && result.sent.single().frames >= 180000)
+                    check(model.manualPtt(profile.referenceFrequencyHz) == null)
+                    report.put("manual_cat_frames", result.sent.single().frames)
                     click("Read radio status")
                     status()
                     await("read for Stop") { model.serial.value.snapshot != null }
