@@ -1,13 +1,33 @@
-# Manual acoustic operation
+# Manual FT8 operation
 
-**Operate** sends one FT8 message at a time through the built-in phone speaker
-and receives through the built-in microphone. A radio can use this acoustic
-path with its own VOX settings; set its dial, sideband, audio levels and VOX
-manually. There is no CAT/PTT feedback. The separate [logbook](LOGBOOK.md) stores
-reviewed contacts; this guide covers manual output;
-[AutoSeq](AUTOSEQ.md) is a separate explicit start. LAN remains read-only.
+**Operate** sends one FT8 message at a time. [AutoSeq](AUTOSEQ.md) and
+hold-to-answer require phone input and output with VOX. LAN is receive-only.
 
-## Prepare
+## Experimental USB and CAT routes
+
+Physical USB and radio interoperability remain unverified. Keep the radio
+within reach. A cable failure can prevent PTT release.
+
+1. Save your station. In Profiles, choose Audio / VOX or USB CAT and choose
+   Phone or USB audio for each direction. For CAT select the exact model,
+   serial settings and reference dial. Save and apply the profile.
+2. Select the matching input in Audio & source. Synchronize time. In Operate,
+   select the actual output and press **Calibrate USB** or **Calibrate speaker**.
+   A USB device change requires selection and calibration again. Check the
+   [routing limitations](AUDIO_PREVIEW.md#usb-output) before connecting a radio.
+3. Start live FT8 RX. With VOX, set dial, mode and keying on the radio.
+   With CAT, open the port in **USB / CAT** and read RX in upper sideband
+   on the profile dial before each send. Only [supported NewCAT models](USB_CAT.md#one-slot-ptt)
+   can key. A stale or mismatched read blocks output. No automatic tuning occurs.
+4. Return to Operate. Review the route, dial, message, level and period.
+   **Enable TX** arms one slot. **Send one slot** can key the radio.
+   Stay on Operate until playback and release finish. Leaving the page or
+   backgrounding cancels hardware output. Use **Stop TX** to cancel explicitly.
+5. Check RX on the radio. An uncertain release requires immediate manual
+   intervention and a new RX read on the same model. Only successful playback
+   and, for CAT, confirmed release allow automatic input recovery and a Sent entry.
+
+## Prepare phone audio with VOX
 
 1. Save a complete CB callsign and locator in **Settings → Station**. Apply a
    profile with **Phone** input and output, and select the built-in microphone.
@@ -57,7 +77,7 @@ cancels rather than moving the transmission. The microphone and decoder are
 stopped and joined for the entire wait and output; no self-decoding occurs.
 
 After successful playback, audio ownership is released, a 500 ms echo guard
-passes, and the previously active built-in receiver is reopened if its setup is
+passes, and the previously active receiver is reopened if its setup is
 still valid. Old samples, results and learned hashes are cleared; the first
 partial receive slot is discarded. Choose and enable the next message manually.
 [Local QSO advice](QSO_ADVICE.md) shows qualified progress and a suggested template.
@@ -67,7 +87,7 @@ received evidence and actual local final output. There is no automatic repeat,
 answer, retry or final-message output in manual mode. Completed model exchanges
 become pending reviews in the separate [persistent logbook](LOGBOOK.md).
 
-**Sent** retains up to 30 completed speaker slots in the current process, with
+**Sent** retains up to 30 completed audio slots in the current process, with
 slot UTC and text. It confirms complete audio playback only: it cannot confirm
 radio keying, RF output, receipt by another station or a completed QSO. It is not
 a persistent log. Interrupted slots are omitted; audio already emitted before
@@ -83,7 +103,7 @@ restart RX. Check the displayed error, start RX and enable/send again; nothing
 resumes silently. The session notification and every page expose **Stop TX**
 while armed or active; **Stop session** ends RX and TX together.
 
-With an explicitly started microphone session, navigating, recreating the
+With phone input and output, VOX and an explicitly started microphone session, navigating, recreating the
 Activity, switching apps and screen-off preserve the same manual output owner.
 Speaker selection/calibration and QSO tracking survive these transitions.
 Standalone calibration/tone without RX and Message tools previews remain

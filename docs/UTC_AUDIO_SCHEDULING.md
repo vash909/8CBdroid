@@ -4,7 +4,7 @@
 speaker or a [USB output](AUDIO_PREVIEW.md#usb-output). This page remains a foreground, one-shot bench tool. Operate uses the
 scheduler for [manual sends](MANUAL_OPERATION.md) and separately started
 [AutoSeq](AUTOSEQ.md), retained by the [operating service](CONTINUOUS_RECEPTION.md).
-The normal queue and Operate never key CAT. A separate [PTT action](USB_CAT.md#one-slot-ptt)
+The normal bench queue never keys CAT. Manual USB CAT profiles and a separate [PTT action](USB_CAT.md#one-slot-ptt)
 can key selected Yaesu models for one foreground slot. VOX is operator-configured.
 
 1. Synchronize and explicitly apply an NTP or GPS measurement in **Time synchronization**.

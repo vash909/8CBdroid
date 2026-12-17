@@ -8,7 +8,7 @@ fun operatingSummary(tx: ManualOperatingState, rx: ReceiveSessionState): String 
         ManualPhase.PLAYING -> "TX audio playing"
         ManualPhase.WAITING -> "TX waiting for UTC slot"
         ManualPhase.GENERATING -> "Preparing FT8 audio"
-        ManualPhase.CALIBRATING -> "Measuring speaker latency"
+        ManualPhase.CALIBRATING -> "Measuring output latency"
         ManualPhase.TONE -> "Playing test tone"
         ManualPhase.TIME_SYNC -> "Refreshing time at an RX boundary"
         ManualPhase.IDLE -> "Finishing audio operation"

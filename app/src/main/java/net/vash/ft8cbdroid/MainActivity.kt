@@ -213,6 +213,10 @@ class MainActivity : ComponentActivity() {
                         }, receiver.diagnostics::load)
                 },
                 receiveSession = receiveSession,
+                onLeaveOperate = {
+                    val tx = manualViewModel.uiState.value
+                    if (!tx.route.acoustic && tx.hasTxOperation) manualViewModel.stop("Left Operate. TX disabled.")
+                },
                 onStopSession = { receiveRuntime.stop() },
                 onStopTx = { manualViewModel.stop("TX stopped by operator. Restart explicitly.") },
                 logbook = logbook,
@@ -228,7 +232,10 @@ class MainActivity : ComponentActivity() {
                     manualViewModel::acceptChanges, { text -> manualViewModel.frequency(text)
                         audioOffset(text)?.let { hz -> captureViewModel.spectrumView(captureViewModel.uiState.value.spectrumView.copy(txHz = hz)) } }, manualViewModel::level,
                     manualViewModel::period, manualViewModel::output, manualViewModel::calibrate,
-                    manualViewModel::testTone, manualViewModel::enableTx, manualViewModel::send, { peer ->
+                    manualViewModel::testTone, {
+                        val tx = manualViewModel.uiState.value
+                        manualViewModel.enableTx(if (tx.route.cat) usbViewModel.manualPtt(tx.referenceDialHz) else null)
+                    }, manualViewModel::send, { peer ->
                         manualViewModel.selectPeer(peer)
                         captureViewModel.spectrumView(captureViewModel.uiState.value.spectrumView.copy(rxHz = peer.frequencyHz.coerceIn(200, 2950), txHz = peer.frequencyHz.coerceIn(200, 2950)))
                     }, useSuggestion = { manualViewModel.useSuggestion()
@@ -470,7 +477,7 @@ fun EightCbApp(
                             PttPhase.KEYING -> "Checking CAT PTT…"
                             else -> "CAT slot queued"
                         }, Modifier.weight(1f), color = if (warning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-                        if (!warning) TextButton(onClick = onStopPreview) { Text("Stop TX") }
+                        if (!warning) TextButton(onClick = { onStopTx(); onStopPreview() }) { Text("Stop TX") }
                     }
                 } else if (receiveSession.active || receiveSession.error != null || manual.hasTxOperation) Surface {
                     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

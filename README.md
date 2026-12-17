@@ -27,19 +27,20 @@ the serial settings. Never rely on USB adapter identification to select a radio.
 After an RX reading, 16 models allow explicit FT8 dial presets and 12 also
 allow USB/LSB selection. Each change includes a fresh check and readback.
 [One-slot CAT PTT](docs/USB_CAT.md#one-slot-ptt) is opt-in for eight Yaesu
-NewCAT models in Message tools. Operate and AutoSeq still use phone audio
-without CAT. [USB audio RX](docs/MICROPHONE_CAPTURE.md#usb-reception) works
-independently of CAT through Android audio routing. Physical USB hardware
-remains unverified. [USB output](docs/AUDIO_PREVIEW.md#usb-output) is an
-explicit option for preview and a single UTC slot in Message tools.
-Operate and AutoSeq still use speaker output. Desktop LAN TX is unavailable.
+NewCAT models. [Manual operation](docs/MANUAL_OPERATION.md) pairs phone
+or USB audio with operator-configured VOX or one-slot CAT PTT. USB and CAT
+sends require Operate to stay visible. AutoSeq remains phone-only with VOX.
+[USB reception](docs/MICROPHONE_CAPTURE.md#usb-reception) and
+[USB output](docs/AUDIO_PREVIEW.md#usb-output) use Android audio independently
+of serial control. Message tools also offers USB playback and speaker-only CAT.
+Desktop LAN TX is unavailable.
 Completed audio or a saved log entry does not independently confirm RF transmission.
 
 ## What works
 
 | Screen | Available behavior | Current boundary |
 | --- | --- | --- |
-| **Operate** | Local or LAN activity, CB country labels, All/CQ/To-me/Worked filters, compact waterfall, RX-frequency highlights, peer/messages, hold-to-answer, manual one-slot sends and acoustic AutoSeq. | Holding a fresh local station starts Auto answer. Sending requires measured time, speaker calibration and active built-in FT8 RX. LAN remains read-only and carries no audio. |
+| **Operate** | Local or LAN activity, CB country labels, All/CQ/To-me/Worked filters, compact waterfall, RX-frequency highlights, peer/messages, hold-to-answer, manual one-slot sends and acoustic AutoSeq. | Hold to answer uses phone audio with VOX. Manual TX requires synchronized time, a calibrated output and matching live FT8 RX. LAN remains read-only and carries no audio. |
 | **Logbook** | Durable pending reviews, saved/manual/imported FT8 contacts, edit/search, ADIF exchange and full saved/pending backup/restore. Accessible from Operate and Settings. | A completed local exchange needs operator review. Imports never overwrite existing entries; possible duplicates need explicit selection. |
 | **Settings** | Station, operating profiles, source/decoder selection, NTP/GPS, LAN, USB serial ports, manual CAT controls and Hamlib diagnostics, microphone/message/WAV tools and session diagnostics. | USB serial is experimental. Physical radio control remains unverified. Recorded WAV import requires 15 seconds, mono PCM16, 12 kHz, at most 1 MiB. |
 | **Chat** | [Public operator chat](docs/INTERFACE.md#chat) in `#xzgroup` on Azzurra over TLS. | Accept the [rules](docs/CHAT_MODERATION.md) before connecting. Mute or block nicknames and review a user or message report before sending it by email. |

@@ -63,13 +63,18 @@ in the [status table](HAMLIB.md#experimental-status-reads) offer this action.
 A disconnected cable, stalled driver or stopped Android process can prevent
 release. Keep the radio within reach and check its own TX indication.
 
+For [manual sends in Operate](MANUAL_OPERATION.md), the applied USB CAT
+profile binds each arm to a matching RX snapshot on the reference dial.
+Both speaker and USB output are supported. The following steps cover the
+separate speaker-only Message tools action.
+
 1. Open the applied model and read RX on 27265000 or 27045000 Hz in USB.
    Check the actual dial, audio input, VFO and radio settings. Do not use split.
 2. In **Settings → Message tools**, prepare [one timed slot](UTC_AUDIO_SCHEDULING.md)
    with a synchronized clock, generated message, phone speaker and measured latency.
 3. Choose **Queue with CAT PTT…**, review the model and dial and confirm
    **Transmit one slot**. Stay on the page. Ordinary preview, calibration,
-   **Queue one UTC slot**, Operate and AutoSeq never send PTT commands.
+   **Queue one UTC slot**, VOX profiles and AutoSeq never send PTT commands.
 4. Use **Stop TX** to cancel. A change to the session, leaving the page or
    a playback error also cancels. No slot repeats. Read status before another attempt.
 5. If RX is unconfirmed, stop transmission at the radio immediately. Check

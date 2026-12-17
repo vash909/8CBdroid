@@ -160,9 +160,9 @@ fun OperatePanel(station: StationSettingsUiState, source: OperatingSource, captu
             ActivityLog(rows, sent, { sent = it }, source,
                 if (small) Modifier.fillMaxWidth().height(420.dp) else Modifier.fillMaxWidth().weight(1f), onView, capture.spectrumView,
                 manual.sent.map { entry -> ActivityMessage(utcTime.format(java.time.Instant.ofEpochMilli(entry.utcMillis)), entry.text,
-                    "—", entry.frequencyHz.roundToInt(), "Completed speaker audio · radio TX unconfirmed · reference dial ${entry.referenceDialHz} Hz") },
+                    "—", entry.frequencyHz.roundToInt(), "${entry.route.label} · RF unconfirmed · reference dial ${entry.referenceDialHz} Hz") },
                 { detail = it }, manualActions.selectPeer, filter, { filterName = it.name }, station.saved?.callsign.orEmpty(), workedCalls, workedAvailable,
-                manualActions.answerDecode, !manual.busy && !manual.autoSequence.active)
+                manualActions.answerDecode, manual.route.acoustic && !manual.busy && !manual.autoSequence.active)
             (if (source == OperatingSource.LOCAL) capture.error else lan.error ?: lan.connection.error)?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
@@ -195,6 +195,8 @@ fun OperatePanel(station: StationSettingsUiState, source: OperatingSource, captu
                 manual.queuedUtcMillis?.let { Text("Queued UTC: ${java.time.Instant.ofEpochMilli(it)}", style = MaterialTheme.typography.bodySmall) }
                 manual.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 manual.notice?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                if (manual.route.cat) Text("CAT PTT · ${manual.referenceDialHz} Hz · Send keys the radio",
+                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
                 Button(onClick = manualActions.send, enabled = manual.armed && !manual.busy, modifier = Modifier.fillMaxWidth()) { Text("Send one slot") }
                 TextButton(onClick = onMonitor, enabled = profileReady && !receiving && capture.canStart) { Text("Monitor") }
                 ManualOperatingPanel(manual, manualActions)
@@ -270,7 +272,7 @@ private fun ActivityLog(rows: List<ActivityMessage>, sent: Boolean, onSent: (Boo
             if (visible.isEmpty()) Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(if (sent) "No transmitted messages" else if (rows.isNotEmpty()) "No messages match this filter" else "Listening starts here", style = MaterialTheme.typography.bodyMedium)
-                    Text(if (sent) "Only completed speaker slots appear here; this is not a QSO log." else if (rows.isNotEmpty()) "Choose All to show every received message." else "${if (source == OperatingSource.LOCAL) "Start RX after time synchronization" else "Start RX to listen for a desktop"}.",
+                    Text(if (sent) "Only completed audio slots appear here; this is not a QSO log." else if (rows.isNotEmpty()) "Choose All to show every received message." else "${if (source == OperatingSource.LOCAL) "Start RX after time synchronization" else "Start RX to listen for a desktop"}.",
                         style = MaterialTheme.typography.bodySmall, color = RadioColors.muted)
                 }
             } else {

@@ -73,7 +73,7 @@ exchange limits. The overall monotonic watchdog is 910 seconds, including prepar
 never reschedule late audio or bypass UTC, calibration or permission checks.
 Standalone calibration/test tone without RX and Message tools previews remain
 foreground-only. An explicit bench output cancels competing operating output
-before acquiring the shared audio coordinator. CAT/USB hardware remains separate.
+before acquiring the shared audio coordinator. Manual USB audio or CAT TX stops when Operate leaves the foreground.
 
 The service uses Android's microphone type for local input and connected-device
 type for the network listener. Before authorizing continuous speaker output, the

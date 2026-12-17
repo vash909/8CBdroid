@@ -19,6 +19,9 @@ import java.io.File
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import net.vash.ft8cbdroid.MainActivity
+import net.vash.ft8cbdroid.core.StationIdentity
+import net.vash.ft8cbdroid.core.radio.ScheduledPtt
+import net.vash.ft8cbdroid.operate.*
 import net.vash.ft8cbdroid.audio.AndroidAudioPreview
 import net.vash.ft8cbdroid.core.Ft8PcmSlot
 import net.vash.ft8cbdroid.core.audio.*
@@ -122,7 +125,55 @@ class UsbOutputPhoneChecks(private val test: Instrumentation, private val run: S
             sink.outputs.value = sink.outputs.value.take(1)
             await("detach") { !model.uiState.value.isPlaying && model.uiState.value.outputId == null }
             check(model.uiState.value.latency == null && !model.uiState.value.canPlay)
-            report.put("stop_and_detach_without_fallback", true).put("result", "PASS")
+            report.put("stop_and_detach_without_fallback", true)
+            val manualSink = Sink()
+            var receiving = true
+            val coordinator = PhoneAudioCoordinator(object : PhoneAudioReceiver {
+                override fun blockStarts(blocked: Boolean) = Unit
+                override suspend fun pause(): () -> Boolean {
+                    check(receiving)
+                    receiving = false
+                    return { receiving = true; true }
+                }
+            })
+            lateinit var manual: ManualOperatingViewModel
+            test.runOnMainSync {
+                val factory = viewModelFactory { initializer {
+                    ManualOperatingViewModel(NativeFt8Engine(), manualSink, coordinator, clock, { receiving })
+                } }
+                manual = ViewModelProvider(current, factory)["manual-usb", ManualOperatingViewModel::class.java]
+                current.setContent {
+                    MaterialTheme {
+                        Column(Modifier.verticalScroll(rememberScrollState())) {
+                            ManualOperatingPanel(manual.uiState.collectAsState().value,
+                                ManualActions(output = manual::output, calibrate = manual::calibrate))
+                        }
+                    }
+                }
+            }
+            for (cat in listOf(false, true)) {
+                val route = ManualRoute(AudioInputKind.USB, usbOutput = true, cat = cat)
+                test.runOnMainSync {
+                    manual.context(StationIdentity("1AT106", "JN45"), true, 27265000, cat, route)
+                    check(manual.uiState.value.outputs == listOf(usb) && manual.uiState.value.outputId == null)
+                }
+                click(usb.label)
+                click("Calibrate USB")
+                await("manual latency") { manual.uiState.value.canArm }
+                var keyed = false
+                test.runOnMainSync {
+                    manual.enableTx(if (cat) ScheduledPtt { _, _, play ->
+                        check(!receiving)
+                        keyed = true
+                        play()
+                    } else null)
+                    check(manual.uiState.value.armed)
+                    manual.send()
+                }
+                await("manual recovery") { !manual.uiState.value.busy }
+                check(receiving && keyed == cat && manual.uiState.value.sent.first().route == route)
+            }
+            report.put("manual_usb_vox_and_cat", true).put("result", "PASS")
         } catch (error: Throwable) {
             report.put("result", "FAIL").put("error", error.toString())
         } finally {

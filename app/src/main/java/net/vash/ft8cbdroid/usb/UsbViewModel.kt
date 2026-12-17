@@ -45,6 +45,15 @@ class UsbViewModel(private val inventory: UsbInventory, private val radio: Radio
     private var pttJob: Job? = null
     private var recoveryModel: HamlibModelRef? = null
 
+    fun manualPtt(dialHz: Long): ScheduledPtt? {
+        val profile = profiles.value.applied ?: return null
+        val model = profile.radio ?: return null
+        val read = port.value.snapshot ?: return null
+        if (!profiles.value.supportsStatus() || !read.canKey(model.id) || read.frequencyHz != dialHz ||
+            profile.referenceFrequencyHz != dialHz || keying.value != PttPhase.IDLE) return null
+        return scheduledPtt(read)
+    }
+
     /** Bind the explicit queue action to this session and this exact read. */
     fun scheduledPtt(before: RadioSnapshot): ScheduledPtt {
         val owner = session

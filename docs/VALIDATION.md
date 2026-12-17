@@ -43,12 +43,13 @@ adb exec-out run-as net.vash.ft8cbdroid cat cache/usb-output-report.json
 
 Check the run ID, PASS and 180,000 simulated frames. This tests UI, calibration
 binding, a missing Android device, Stop and detach using a simulated output.
-It does not measure USB latency. For physical testing record the interface,
+It also exercises manual USB slots with simulated VOX and CAT routes,
+including receiver ownership. It does not measure USB latency. For physical testing record the interface,
 phone and Android version, client frames, timing error, interruption behavior
 and clean RX restart with the [USB bench controls](AUDIO_PREVIEW.md#usb-output).
 
 Single-slot CAT PTT uses virtual-clock tests, simulated serial responses
-and an Android speaker scenario. Actual radio PTT and USB audio remain unqualified. The operating service owns
+and an Android speaker scenario covering Message tools and a manual slot with simulated RX ownership. Actual radio PTT and USB audio remain unqualified. The operating service owns
 explicitly started acoustic TX and AutoSeq across screens and background; see
 the continuous-session checks below and [PR #44](https://github.com/vash909/8CBdroid/pull/44)
 for finite device qualification. The local log records reviewed/operator contacts;

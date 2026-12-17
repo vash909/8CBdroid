@@ -4,7 +4,7 @@ In **Settings → Message tools**, generate a WAV as before, explicitly select
 **Phone speaker**, and press **Play speaker preview**. One complete 15-second
 slot plays immediately. The separate [one-shot UTC controls](UTC_AUDIO_SCHEDULING.md)
 add scheduled playback. The optional CAT PTT action is speaker-only.
-Keep radios disconnected for this bench feature. Operate has separate [manual acoustic controls](MANUAL_OPERATION.md).
+Keep radios disconnected for this bench feature. Operate has separate [manual controls](MANUAL_OPERATION.md).
 
 Microphone reception on the same page is coordinated with output. Optional
 **Resume microphone after successful output** applies only to an already active
@@ -50,8 +50,8 @@ name and ID. Check the media volume and start with low preview gain.
 - With recovery enabled, successful output can reopen the same previously
   active input after cleanup and 500 ms. A partial slot, interruption or
   device change requires an explicit restart.
-- USB output is limited to Message tools. Operate, AutoSeq and single-slot
-  CAT PTT still use the speaker. Bluetooth and wired analog output are unavailable.
+- Operate also supports USB for manual slots with VOX or CAT.
+  AutoSeq and Message tools CAT PTT still use the speaker. Bluetooth and wired analog output are unavailable.
 
 ## Backend and boundaries
 
