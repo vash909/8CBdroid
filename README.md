@@ -30,7 +30,9 @@ allow USB/LSB selection. Each change includes a fresh check and readback.
 NewCAT models in Message tools. Operate and AutoSeq still use phone audio
 without CAT. [USB audio RX](docs/MICROPHONE_CAPTURE.md#usb-reception) works
 independently of CAT through Android audio routing. Physical USB hardware
-remains unverified. USB output and desktop LAN TX are unavailable.
+remains unverified. [USB output](docs/AUDIO_PREVIEW.md#usb-output) is an
+explicit option for preview and a single UTC slot in Message tools.
+Operate and AutoSeq still use speaker output. Desktop LAN TX is unavailable.
 Completed audio or a saved log entry does not independently confirm RF transmission.
 
 ## What works

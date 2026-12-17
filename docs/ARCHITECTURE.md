@@ -258,12 +258,14 @@ LAN, recorded files and message previews cannot populate the live session.
 See [live reception](LIVE_RECEIVE.md).
 
 `AudioPreview` is a separate core boundary implemented by `AndroidAudioPreview`.
-It plays one immutable generated slot through an explicitly selected phone speaker,
+It plays one immutable generated slot through an explicitly selected speaker or USB sink in Message tools,
 with bounded writes, focus/route checks and cancellation cleanup. The ViewModel
 uses the JVM `PhoneAudioCoordinator` to block microphone starts and join receive
 cleanup before calibration, waiting or playback. Recovery is opt-in, follows
 output cleanup and a 500 ms tail guard, and uses a one-use configuration-bound
-attempt. No stale permission callback or failed/cancelled output may restart
+attempt. USB handles cannot alias speaker IDs. USB output is restricted to this
+foreground tool. The streaming writer admits only leading silence until the
+selected route and any scheduled timestamp checks pass. No stale permission callback or failed/cancelled output may restart
 input. See [audio preview](AUDIO_PREVIEW.md) and [phone audio](PHONE_AUDIO.md).
 
 R11 supplies timestamped buffers, continuity/clock guards and complete UTC slots.

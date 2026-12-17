@@ -53,6 +53,8 @@ data class WaveformUiState(
     val resumeReceive: Boolean = false,
     val coordinatedAudio: Boolean = false,
 ) {
+    val selectedOutput get() = outputs.firstOrNull { it.id == outputId }
+    val usbSelected get() = selectedOutput?.usb == true
     val previewValidation get() = runCatching { previewSettings() }.exceptionOrNull()?.message
     fun previewSettings() = PreviewSettings(previewGain.toIntOrNull() ?: throw IllegalArgumentException("Enter a preview gain in percent."),
         previewRamp.toIntOrNull() ?: throw IllegalArgumentException("Enter a preview ramp in milliseconds."))
@@ -93,8 +95,13 @@ class WaveformViewModel(
     init {
         preview?.let { player -> viewModelScope.launch {
             player.outputs.collect { outputs ->
-                if (state.value.outputId != null && outputs.none { it.id == state.value.outputId }) stopPreview("Selected output disappeared. Select it again.")
-                state.value = state.value.copy(outputs = outputs, outputId = state.value.outputId?.takeIf { id -> outputs.any { it.id == id } })
+                val selected = state.value.selectedOutput
+                if (selected != null && selected !in outputs) {
+                    val reason = "Output changed. Select the device and measure latency again."
+                    stopPreview(reason)
+                    state.value = state.value.copy(outputs = outputs, outputId = null, playback = null,
+                        latency = null, notice = reason)
+                } else state.value = state.value.copy(outputs = outputs)
             }
         } }
     }
@@ -124,9 +131,12 @@ class WaveformViewModel(
         val id = state.value.outputId ?: return
         if (state.value.isPlaying || state.value.isGenerating || state.value.isSaving || state.value.isChoosingDestination) return
         state.value = state.value.copy(latency = null)
-        runOutput("Measuring silent speaker latency…") {
+        runOutput("Measuring output latency with silence…") { ticket ->
             val result = player.measureLatency(id)
-            state.value = state.value.copy(latency = result, notice = "Speaker latency measured. Synchronize time, then queue one slot explicitly.")
+            if (ticket != playbackVersion || state.value.outputId != id) return@runOutput
+            if (result.outputId != id || (state.value.usbSelected && result.inventory != state.value.selectedOutput?.inventory))
+                throw PreviewException("Output changed during calibration. Select it again.")
+            state.value = state.value.copy(latency = result, notice = "Output latency measured. Synchronize time, then queue one slot explicitly.")
         }
     }
     fun queueSlot() = queueSlot(null)
@@ -137,6 +147,10 @@ class WaveformViewModel(
         if (!state.value.canPlay) return
         val slot = pcm ?: return
         val id = state.value.outputId ?: return
+        if (ptt != null && state.value.usbSelected) {
+            state.value = state.value.copy(error = "CAT PTT requires the phone speaker in Message tools.")
+            return
+        }
         val latency = state.value.latency ?: return
         val settings = state.value.previewSettings()
         val plan = try { planSlot(timingClock, latency, id, state.value.period) }
@@ -151,6 +165,7 @@ class WaveformViewModel(
             }
             if (ptt == null) play() else ptt.play(plan, timingClock, play)
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            verifyUsbCompletion(ticket, scheduled = true)
             state.value = state.value.copy(notice = "Scheduled bench slot completed. No next slot is armed.")
         }
     }
@@ -164,9 +179,22 @@ class WaveformViewModel(
             player.play(slot, id, settings) { report ->
                 state.update { if (ticket == playbackVersion && it.isPlaying) it.copy(playback = report) else it }
             }
+            verifyUsbCompletion(ticket, scheduled = false)
             state.value = state.value.copy(notice = "Preview completed. No transmission was scheduled.")
         }
     }
+    private fun verifyUsbCompletion(ticket: Long, scheduled: Boolean) {
+        if (ticket != playbackVersion) throw CancellationException()
+        val current = state.value
+        if (!current.usbSelected) return
+        val report = current.playback
+        if (report == null || report.writtenFrames != Ft8PcmSlot.sampleCount ||
+            report.playedFrames < Ft8PcmSlot.sampleCount || report.clientRateHz != 12000 ||
+            (scheduled && (report.scheduledUtcMillis != current.queuedUtcMillis ||
+                report.firstFrameErrorMillis?.let { abs(it) <= 75 } != true)))
+            throw PreviewException("USB playback was incomplete or mistimed. Check the route and start RX explicitly.")
+    }
+
     private fun runOutput(operation: String, action: suspend (Long) -> Unit) {
         val ticket = ++playbackVersion
         val resumeReceive = state.value.resumeReceive
@@ -180,13 +208,16 @@ class WaveformViewModel(
                 if (audioCoordinator != null) {
                     val resumed = audioCoordinator.output(resumeReceive, output)
                     state.value = state.value.copy(notice = "${state.value.notice.orEmpty()} " +
-                        if (resumed) "Microphone recovery requested; waiting for new complete receive slots."
-                        else "Microphone remains stopped. Start reception explicitly if needed.")
+                        if (resumed) "RX recovery requested; waiting for new complete receive slots."
+                        else "RX remains stopped. Start reception explicitly if needed.")
                 } else output()
             } catch (_: kotlinx.coroutines.TimeoutCancellationException) {
                 state.value = state.value.copy(error = "Receive cleanup timed out. Stop reception and retry the preview.")
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (error: PreviewException) { state.value = state.value.copy(error = error.message) }
+            catch (error: PreviewException) {
+                val current = state.value
+                state.value = current.copy(error = error.message, latency = current.latency.takeUnless { current.usbSelected })
+            }
             catch (error: SchedulingException) { state.value = state.value.copy(error = error.message) }
             catch (_: Exception) { state.value = state.value.copy(error = "Could not play the preview. Select the output and retry.") }
         }
@@ -344,7 +375,7 @@ class WaveformViewModel(
     companion object {
         fun factory(resolver: ContentResolver, context: android.content.Context, clock: ReceiveClock,
             audioCoordinator: PhoneAudioCoordinator? = null, preparePreview: suspend () -> Unit) = viewModelFactory {
-            initializer { WaveformViewModel(NativeFt8Engine(), DocumentWaveformExporter(resolver), preview = AndroidAudioPreview(context), preparePreview = preparePreview, clock = clock, audioCoordinator = audioCoordinator) }
+            initializer { WaveformViewModel(NativeFt8Engine(), DocumentWaveformExporter(resolver), preview = AndroidAudioPreview(context, allowUsb = true), preparePreview = preparePreview, clock = clock, audioCoordinator = audioCoordinator) }
         }
     }
 }

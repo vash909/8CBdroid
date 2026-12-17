@@ -88,12 +88,13 @@ class CaptureViewModel(private val capture: MicrophoneCapture, private val write
     /** Freeze a recovery request, discard partial/self-TX slots and join actual input/DSP cleanup. */
     suspend fun pauseForOutput(permissionGranted: () -> Boolean): (() -> Boolean)? {
         val before = state.value
+        val selected = before.inputs.firstOrNull { it.id == before.selectedId }
         val eligible = before.phase == CapturePhase.CAPTURING && !before.awaitingPermission &&
-            before.inputs.any { it.id == before.selectedId && it.kind == AudioInputKind.PHONE }
-        val selected = before.selectedId
+            selected != null && (selected.kind == AudioInputKind.PHONE ||
+                (selected.kind == AudioInputKind.USB && before.metrics?.route?.input == selected))
         val correction = if (before.assembleUtc) runCatching { clock?.snapshot() }.getOrNull() else null
         val previous = job
-        stop("Microphone paused for speaker output. Partial slots and local hash context discarded.", clear = true)
+        stop("RX paused for audio output. Partial slots and local hash context discarded.", clear = true)
         pendingExport = null
         val revision = recoveryRevision
         previous?.join()
@@ -103,14 +104,14 @@ class CaptureViewModel(private val capture: MicrophoneCapture, private val write
         return recover@{
             if (used) return@recover false
             used = true
-            if (revision != recoveryRevision || !permissionGranted() || state.value.selectedId != selected ||
-                !state.value.canStart || state.value.inputs.none { it.id == selected && it.kind == AudioInputKind.PHONE } ||
+            if (revision != recoveryRevision || !permissionGranted() || state.value.selectedId != selected?.id ||
+                !state.value.canStart || selected !in state.value.inputs ||
                 (before.assembleUtc && (correction == null || clock?.acceptsRecovery(correction.revision) != true))) {
                 state.value = state.value.copy(notice = "Reception was not resumed. Check the input, permission and time, then start explicitly.")
                 return@recover false
             }
             start()
-            state.value = state.value.copy(notice = "Resuming microphone after speaker cleanup. Waiting for a new complete slot.")
+            state.value = state.value.copy(notice = "Resuming RX after output cleanup. Waiting for a new complete slot.")
             true
         }
     }

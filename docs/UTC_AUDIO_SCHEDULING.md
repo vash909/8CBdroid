@@ -1,15 +1,15 @@
 # One-shot UTC audio scheduling
 
 **Settings → Message tools** can queue one generated FT8 slot through the phone
-speaker. This page remains a foreground, one-shot bench tool. Operate uses the
+speaker or a [USB output](AUDIO_PREVIEW.md#usb-output). This page remains a foreground, one-shot bench tool. Operate uses the
 scheduler for [manual sends](MANUAL_OPERATION.md) and separately started
 [AutoSeq](AUTOSEQ.md), retained by the [operating service](CONTINUOUS_RECEPTION.md).
 The normal queue and Operate never key CAT. A separate [PTT action](USB_CAT.md#one-slot-ptt)
 can key selected Yaesu models for one foreground slot. VOX is operator-configured.
 
 1. Synchronize and explicitly apply an NTP or GPS measurement in **Time synchronization**.
-2. Generate a message and explicitly select **Phone speaker** in Message tools.
-3. Press **Measure speaker latency**. A one-second silent AudioTrack measures
+2. Generate a message and explicitly select **Phone speaker** or an attached USB output in Message tools.
+3. Press **Measure speaker latency** or **Measure USB latency**. A one-second silent AudioTrack measures
    advancing presentation timestamps; three consistent observations are required.
 4. Select **Even · 00/30** or **Odd · 15/45**, then **Queue one UTC slot**.
 5. Keep the page visible. Stop, edits, output/period changes, navigation,
@@ -21,7 +21,7 @@ mapping. Clock corrections never move it to another slot. Completion leaves no
 next slot armed. PCM, calibration, output ID and pending work are never persisted.
 
 The [coordinated phone-audio controls](PHONE_AUDIO.md) can pause an active
-built-in microphone throughout the queued wait/playback and resume it after
+active built-in microphone or verified USB input throughout the queued wait/playback and resume it after
 successful output with explicit consent. Cancellation or failure leaves it
 stopped. This does not change slot timing or qualify radio VOX.
 
@@ -57,7 +57,7 @@ is an estimated presentation time in the `System.nanoTime()` clock domain.
 The backend bridges this to the boot clock and rejects suspend-time discontinuity.
 This is not a guarantee of DAC or acoustic onset accuracy: NTP/GPS uncertainty,
 Android routing/processing and physical hardware remain relevant. GNSS timing
-uncertainty stays unknown when Android does not provide it. USB, wired and
+uncertainty stays unknown when Android does not provide it. Wired analog and
 Bluetooth outputs are outside this feature.
 
 ## Validation

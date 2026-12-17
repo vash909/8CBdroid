@@ -5,7 +5,7 @@ import net.vash.ft8cbdroid.core.Ft8PcmSlot
 import kotlin.math.cos
 
 /** Process-local Android IDs are selected explicitly and are never persisted. */
-data class PreviewOutput(val id: Int, val label: String)
+data class PreviewOutput(val id: Int, val label: String, val usb: Boolean = false, val inventory: Long = 0)
 data class PreviewSettings(val gainPercent: Int = 100, val rampMillis: Int = 20) {
     init {
         require(gainPercent in 1..100) { "Preview gain must be between 1 and 100 percent." }

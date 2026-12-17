@@ -75,7 +75,7 @@ fun ProfilesPanel(state: ProfilesUiState, onEdit: (ProfileDraft) -> Unit, onSele
     Text("Audio routing is separate from CAT. Store a route type; choose the actual attached input in Audio & source. An unavailable route never falls back to the phone microphone.")
     Choice("Preferred input", ProfileAudioRoute.entries, p.audioInput, enabled, { it.label }) { change(p.copy(audioInput = it)) }
     Choice("Preferred output · saved only", ProfileAudioRoute.entries, p.audioOutput, enabled, { it.label }) { change(p.copy(audioOutput = it)) }
-    Text("USB RX is experimental · hardware unverified. USB output is unavailable.", style = MaterialTheme.typography.bodySmall)
+    Text("USB audio is experimental · hardware unverified. Select the actual output in Message tools.", style = MaterialTheme.typography.bodySmall)
     Choice("Decoder", Ft8DecodeProfile.entries, p.decoder, enabled, { it.label }) { change(p.copy(decoder = it)) }
     HorizontalDivider()
     Text("LAN configuration", style = MaterialTheme.typography.titleMedium)
