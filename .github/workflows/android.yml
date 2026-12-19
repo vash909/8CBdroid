@@ -3,7 +3,18 @@ name: Android
 on:
   push:
     branches: [main]
+    paths-ignore: &documentation
+      - '*.md'
+      - 'LICENSE'
+      - 'docs/**/*.md'
+      - 'docs/images/**/*.png'
+      - 'docs/images/**/*.jpg'
+      - 'docs/images/**/*.jpeg'
+      - 'docs/images/**/*.webp'
+      - 'reference/wsjtcb/*.md'
+      - '.github/**/*.md'
   pull_request:
+    paths-ignore: *documentation
   workflow_dispatch:
 
 permissions:
