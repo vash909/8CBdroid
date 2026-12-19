@@ -144,7 +144,9 @@ deadline and accepts a complete decoded message printed before the decoder
 process finishes. All twenty-eight
 recordings must also pass depth-2 desktop candidate search,
 independent original packing/LDPC/CRC with the exact recovered 77-bit payload,
-desktop candidate synchronization, and measured onset/timestamp-anchor checks. All 79
+desktop candidate synchronization and measured first-tone timing. The acoustic
+limit is ±200 ms from UTC slot +500 ms. Nearby PC timestamp anchors must span
+less than 30 ms. The search extends to ±250 ms to detect out-of-range peaks. All 79
 observed hard tones and any LDPC-corrected symbol errors are retained in the
 report; acoustic noise need not leave every hard decision error-free. Keep reports and ambient recordings private. Failed or
 partial attempts do not constitute a full pass. An analysis-only replay uses

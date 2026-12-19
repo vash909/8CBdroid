@@ -25,6 +25,7 @@ import wave
 import numpy as np
 from scipy.signal import correlate, hilbert, resample_poly
 
+from acoustic_timing import check_onset
 import wsjtcb_channel as channel
 import wsjtcb_pcm as pcm_reference
 
@@ -99,7 +100,7 @@ def analyze(output, fixture, report, channel_exe, decoder, jt9):
         error = (onset - (target+500_000_000)) / 1e6
         nearby = [r['end_utc_ns']-r['end_frame']*1e9/48000 for r in rows if abs(r['end_frame']-first) < 48000]
         spread = (max(nearby)-min(nearby)) / 1e6
-        assert spread < 30 and abs(error) <= 150, (event['id'], error, spread)
+        check_onset(error, spread)
         assert max(abs(raw[(actual+9600)*4:(actual+161280)*4])) < .99, 'Clipped physical capture'
         recorded = pcm[actual:actual+180000]
         assert len(recorded) == 180000

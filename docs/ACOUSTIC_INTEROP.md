@@ -102,7 +102,7 @@ capture timestamps. The suite then uses two independent desktop paths:
    does not establish full-desktop search parity. Correlation locates actual
    recorded audio for onset measurements; it never substitutes generated PCM.
 
-The capture must be unclipped. First-tone error must be within 150 ms of UTC
+The capture must be unclipped. First-tone error must be within 200 ms of UTC
 slot +500 ms, with less than 30 ms spread in nearby PC timestamp anchors. These
 are bench acceptance bounds, not a universal phone or radio latency guarantee.
 

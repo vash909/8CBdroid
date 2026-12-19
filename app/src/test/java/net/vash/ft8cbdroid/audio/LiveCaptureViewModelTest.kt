@@ -19,10 +19,19 @@ class LiveCaptureViewModelTest {
     private class Capture : TimestampedMicrophoneCapture {
         override val inputs = MutableStateFlow(listOf(AudioInput(1, "Test microphone"), AudioInput(2, "Other input")))
         var starts = 0
+        var interruptTiming = false
         lateinit var deliver: (TimedCaptureChunk) -> Unit
         val metrics = CaptureMetrics(CaptureRoute(inputs.value[0], 48000, "mono", "test", "test", 9600), 48000, 12000, -12.0, -15.0, 0, 12000)
         override suspend fun captureTimed(inputId: Int, update: suspend (CaptureMetrics) -> Unit, chunk: (TimedCaptureChunk) -> Unit) {
-            starts++; deliver = chunk; update(metrics); awaitCancellation()
+            starts++; deliver = chunk; update(metrics)
+            if (interruptTiming) {
+                val timeline = CaptureTimeline(48000, 9600)
+                timeline.stamp(CaptureTimestamp(0, 10_000_000_000), 0, 10_000_000_000)
+                chunk(TimedCaptureChunk(0, 10_000_000_000, FloatArray(12000), 0.0))
+                // Model the A51 timing interruption after accepting a partial window.
+                timeline.stamp(CaptureTimestamp(48000, 11_011_000_000), 48000, 11_011_000_000)
+            }
+            awaitCancellation()
         }
         override suspend fun capture(inputId: Int, update: suspend (CaptureMetrics) -> Unit): Unit = error("Expected timestamped capture")
         override fun snapshot() = FloatArray(10)
@@ -52,6 +61,34 @@ class LiveCaptureViewModelTest {
     private fun clock(source: Source) = ReceiveClock(source).also {
         it.apply(TimeMeasurement("NTP: test", source.now.monotonicNanos, source.now.unixMillis * 1_000_000, 2.0, source.now))
     }
+    @Test fun microphoneTimingInterruptionDropsPartialAudioAndRequiresExplicitRestart() = runTest(dispatcher) {
+        val source = Source()
+        val capture = Capture().apply { interruptTiming = true }
+        val engine = Engine()
+        val vm = CaptureViewModel(capture, CaptureWriter { _, _ -> }, clock(source), engine, dispatcher)
+        runCurrent()
+        vm.decodeLive(true)
+        vm.requestStart(true)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.error.orEmpty().contains("timing departure"))
+        assertEquals(CapturePhase.IDLE, vm.uiState.value.phase)
+        assertFalse(vm.uiState.value.canExportSlot)
+        assertTrue(vm.uiState.value.live.rows.isEmpty())
+        capture.interruptTiming = false
+        advanceTimeBy(30000)
+        assertEquals(1, capture.starts)
+        assertEquals(0, engine.calls)
+        vm.requestStart(true)
+        runCurrent()
+        capture.complete(source, 0)
+        runCurrent()
+        assertEquals(2, capture.starts)
+        assertEquals(1, engine.calls)
+        assertNull(vm.uiState.value.error)
+        vm.stop()
+        advanceUntilIdle()
+    }
+
     @Test fun liveModeRequiresMeasuredTimeBeforeOpeningHardware() = runTest(dispatcher) {
         val source = Source(); val capture = Capture(); val engine = Engine()
         val vm = CaptureViewModel(capture, CaptureWriter { _, _ -> }, ReceiveClock(source), engine, dispatcher); runCurrent()

@@ -638,7 +638,7 @@ host analysis stopped because the selected Python lacked NumPy. Reanalysis used
 the existing NumPy/SciPy environment and the unmodified saved microphone WAV.
 All three phone outputs passed full desktop candidate search and original
 packing/LDPC/CRC checks. Measured onset errors were −74.6 to −60.1 ms, within
-the existing 150 ms bound, with no clipping. The initial host did not persist
+the then-current 150 ms bound, with no clipping. The initial host did not persist
 per-play launch timestamps before its analysis failure; the phone output UTC
 and original capture timestamps remain in the retained evidence.
 
@@ -751,3 +751,21 @@ blank station to check the guide, LAN selection and log navigation.
 Rotate with the guide open and verify the current page and reachable controls.
 Check that a missing permission offers Android settings and that returning
 updates its status. The JVM suite covers text contrast and route/time state.
+
+## Regression checks before distribution
+
+- Install on a clean test profile, skip the guide and cold-start again. Update
+  a configured older build in place using the same application ID and signing
+  certificate and a higher version code. Verify that station and contacts
+  survive and that RX and TX stay off. Keep the operator installation separate.
+- Start offline without location access. Check the time warning, local logbook
+  and idle TX. Deny microphone access, retry, revoke during RX and relaunch.
+  Check LAN without a desktop and repeat Connect while a connection is pending.
+- Run the log transfer and cold checks above, including older database versions,
+  duplicate import, backup recovery and pending review. Use the
+  [hold-to-answer check](AUTOSEQ.md#reproduce-checks) with bench audio.
+- Run [concurrent chat and reception](SESSION_DIAGNOSTICS.md#concurrent-chat-and-reception).
+  The JVM timing test injects an 11 ms departure during a partial window to
+  exercise the A51 interruption path. Capture must stop, discard the incomplete
+  audio and wait for an explicit restart. Check the device for unexpected TX,
+  crashes and leakage of private station or chat data before accepting a build.

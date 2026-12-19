@@ -57,8 +57,9 @@ callback or finishing writer cannot recreate a deleted report.
 [PR #45](https://github.com/vash909/8CBdroid/pull/45) completed the finite A51 /
 Android 13 and S25 FE / Android 17 checks. [Recorded measurements](VALIDATION.md#continuous-sessions-and-diagnostics)
 include actual 15-minute microphone reception and two NTP renewals per phone.
-The procedure below reproduces that scope; it does not claim battery life or
-all-device qualification.
+The current ten-minute retry interval needs a longer run to cover both
+renewals. Compare the first 15 minutes separately. Charging observations
+cannot establish battery life.
 
 Use successful-CI app/device-check APKs on the baseline and a second phone. Save
 original settings/data and grant only the ordinary receiver permissions. Check the
@@ -98,7 +99,8 @@ python3 scripts/session_diagnostics_checks.py --mode lan --output /private/new-l
 Select a device through `ANDROID_SERIAL` if more than one is connected. Sustained
 reference playback needs the existing desktop reference compiler environment,
 physical PC speakers near the phone, audible levels and synchronized host UTC.
-Each acoustic session is 15 minutes with a finite 1,050-second host deadline;
+The phone waits for automatic startup synchronization before opening chat or
+starting RX. Each acoustic session is 21 minutes with a finite 1,410-second host deadline and
 LAN runs for 90 seconds. The host supervises the process and prints progress without
 continuous device polling. Use `--radio` with `--mode sustained` for field reception;
 at least one actual FT8 slot must decode, compared with eight for known reference
@@ -107,3 +109,31 @@ The last acoustic phase turns the screen off and can leave it locked. The suites
 start only with no existing report and delete only their own bench report. The
 interrupted pair retains its first checkpoint solely for the matching cold check.
 Review saved failure evidence before retrying, and keep all output private.
+
+
+## Concurrent chat and reception
+
+Use the same hardware and a fresh private output directory. Install OpenSSL
+for the temporary loopback certificate.
+
+```bash
+python3 scripts/check_chat_phone.py
+python3 scripts/session_diagnostics_checks.py --mode sustained --chat --output /private/new-chat-rx
+```
+
+The first command exercises disconnect, retry, channel isolation and invalid
+certificates. The second runs the production chat controller and TLS transport
+with a test identity in memory. An ADB reverse tunnel connects only to a local
+fixture. The public channel receives nothing. Repeated Connect must open one
+socket. The test checks ordered messages and PING/PONG traffic every ten seconds
+during background and screen-off microphone RX. Disconnect must leave RX active.
+Any stalled chat, input failure, decoder error, unprocessed slot, unexpected TX
+or chat content in the exported diagnostics fails the run.
+
+For a matched comparison, use the first 31 samples of each 30-second series.
+Divide the change in process CPU milliseconds by elapsed milliseconds to obtain
+mean CPU cores. Report sampled PSS range, battery level, temperature and charging
+state. Compare complete, discarded and decoded windows separately from reference
+plays. The phone report includes a `first_15_minutes` checkpoint with its exact
+sample time. The export covers the full session. Check the two renewals, Stop
+and zero input failures before interpreting results.

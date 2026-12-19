@@ -151,7 +151,8 @@ and PCM. The complete WSJT-CB desktop engine is not bundled. Initial WSJT-X
 
 [Validation](docs/VALIDATION.md) separates current qualification from historical
 results. Coverage includes message/hash/channel fixtures, physical acoustic
-exchanges, continuous sessions, 15-minute reception tests on A51 and S25 FE, and
+exchanges, continuous sessions, 15-minute reception tests on A51 and S25 FE,
+[concurrent chat and RX checks](docs/SESSION_DIAGNOSTICS.md#concurrent-chat-and-reception), and
 ADIF/SQLite/file checks. Finite device tests do not establish all-device support,
 battery life, desktop decoder sensitivity parity or RF interoperability.
 Recorded SNR remains experimental; unknown hashes never identify an invented peer.
