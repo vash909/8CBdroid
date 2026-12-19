@@ -9,14 +9,15 @@ manual contact, search callsigns/notes and edit saved entries. ADIF import/expor
 
 The existing qualified local QSO model produces a review candidate only after
 its report/acknowledgement/final conditions complete. Its inputs remain qualified
-local receptions and confirmed complete speaker output. Received decodes, LAN
+local receptions and confirmed complete audio output. Received decodes, LAN
 replays, selected peers, custom audio, aborts and the Sent list alone cannot
 create a logged contact.
 
 Candidates are saved before review and survive an app restart. Open **Review
 and log**, check the details and explicitly confirm the **actual radio dial
 frequency**. The initial number is the operating profile's reference, not CAT
-readback. Saving atomically creates one contact and removes its candidate.
+readback. The log does not store input devices, output devices or the keying method.
+Saving atomically creates one contact and removes its candidate.
 Repeated completion notifications or save retries cannot produce a second record
 for the same completion. Cancel leaves the candidate pending.
 

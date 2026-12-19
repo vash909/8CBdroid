@@ -119,7 +119,7 @@ class WaveformPhoneChecks : Instrumentation() {
         if (scenario in setOf("log-files", "log-files-cold", "log-files-cleanup")) {
             LogTransferPhoneChecks(this, previewRun, requireNotNull(scenario)).run(); return
         }
-        if (scenario in setOf("logbook", "logbook-reopen", "logbook-cleanup", "logbook-store")) {
+        if (scenario in setOf("manual-replay", "logbook", "logbook-reopen", "logbook-cleanup", "logbook-store")) {
             LogbookPhoneChecks(this, previewRun, requireNotNull(scenario)).run(); return
         }
         if (scenario == "operating-context") { OperatingContextPhoneChecks(this, previewRun).run(); return }

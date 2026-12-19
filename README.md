@@ -12,7 +12,8 @@ ten minutes; an existing correction stays in use if both sources fail. Started R
 navigation, rotation, background and screen-off, with explicit Stop controls.
 
 The durable [logbook](docs/LOGBOOK.md) supports completion reviews, manual and
-imported contacts, editing, search and Worked filtering.
+imported contacts, editing, search and Worked filtering. Manual exchanges use the
+same [ADIF fields](docs/ADIF.md) across phone, USB, VOX and CAT setups.
 [ADIF import/export/share and full log backups](docs/ADIF.md) use Android's file
 picker with explicit duplicate review. A separate LAN source monitors desktop
 status and decodes. In **Logbook**, select the connected desktop to

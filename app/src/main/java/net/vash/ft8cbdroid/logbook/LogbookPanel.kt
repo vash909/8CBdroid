@@ -20,7 +20,7 @@ fun LogbookPanel(state: LogbookState, model: LogbookViewModel, station: StationI
     if (draft != null) {
         Text(if (draft.expectedVersion != null) "Edit QSO" else if (draft.origin == QsoOrigin.LOCAL_AUDIO) "Review completed exchange" else "Manual QSO",
             style = MaterialTheme.typography.titleLarge)
-        Text(if (draft.origin == QsoOrigin.LOCAL_AUDIO) "Source: local phone audio. Review the contact and confirm the radio dial; audio completion alone is not RF proof."
+        Text(if (draft.origin == QsoOrigin.LOCAL_AUDIO) "Local audio. Confirm the contact and radio dial. Audio alone cannot confirm RF transmission."
             else if (draft.origin == QsoOrigin.WSJT_CB_LAN) "Source: WSJT-CB LAN. Route and original time source are unverified."
             else if (draft.origin == QsoOrigin.ADIF_IMPORT) "Source: imported ADIF. Route and original time source are unverified."
             else "Source: manual operator entry. Confirm the contact details and radio dial frequency.")
@@ -37,7 +37,7 @@ fun LogbookPanel(state: LogbookState, model: LogbookViewModel, station: StationI
         Row {
             Checkbox(draft.dialConfirmed, { model.edit { d -> d.copy(dialConfirmed = it) } }, enabled = !state.busy,
                 modifier = Modifier.semantics { contentDescription = "Confirm actual radio dial frequency" })
-            Text("I confirm this is the actual radio dial frequency; it was not read through CAT.", Modifier.weight(1f))
+            Text("I confirm this is the actual radio dial frequency.", Modifier.weight(1f))
         }
         Text("Mode: FT8. Radio dial and audio offset are stored separately; no measured RF frequency is claimed.", style = MaterialTheme.typography.bodySmall)
         LogField("Sent report (dB, optional)", draft.sent, state.busy) { model.edit { d -> d.copy(sent = it) } }
@@ -76,7 +76,7 @@ fun LogbookPanel(state: LogbookState, model: LogbookViewModel, station: StationI
                         Text("${entry.details.ownCall} → ${entry.details.peerCall}", style = MaterialTheme.typography.titleMedium)
                         Text("${Instant.ofEpochMilli(entry.details.startedUtcMillis)} → ${Instant.ofEpochMilli(entry.details.endedUtcMillis)}")
                         Text("FT8 · ${if (entry.origin in setOf(QsoOrigin.ADIF_IMPORT, QsoOrigin.WSJT_CB_LAN)) "imported" else "confirmed"} dial ${mhz(entry.details.dialHz)} MHz")
-                        Text(when (entry.origin) { QsoOrigin.MANUAL -> "Manual entry"; QsoOrigin.LOCAL_AUDIO -> "Local audio · operator reviewed"; QsoOrigin.ADIF_IMPORT -> "Imported ADIF"; QsoOrigin.WSJT_CB_LAN -> "WSJT-CB LAN" })
+                        Text(when (entry.origin) { QsoOrigin.MANUAL -> "Manual entry"; QsoOrigin.LOCAL_AUDIO -> "Operator reviewed"; QsoOrigin.ADIF_IMPORT -> "Imported ADIF"; QsoOrigin.WSJT_CB_LAN -> "WSJT-CB LAN" })
                         Text(entry.routeDescription, style = MaterialTheme.typography.bodySmall)
                         Text("Time: ${when (entry.timeBasis) { QsoTimeBasis.CORRECTED_APP_UTC -> "corrected app UTC"; QsoTimeBasis.OPERATOR_UTC -> "operator entered UTC"; QsoTimeBasis.IMPORTED_UTC -> "imported UTC" }}")
                         Text("Reports: sent ${entry.details.sentReport ?: "—"} / received ${entry.details.receivedReport ?: "—"}")
