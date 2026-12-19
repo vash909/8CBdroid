@@ -55,17 +55,20 @@ and install its APK on a compatible Android phone. These are development builds.
 See [deployment instructions](docs/DEVELOPMENT.md#deploy-and-test-on-a-phone) for
 ADB commands and debug-signature limitations.
 
-1. In **Settings → Operating profiles**, save/apply a Phone input/output setup.
-   Applying stops the current session and clears time correction. In
-   **Settings → Station**, save a complete CB callsign and a 4- or 6-character
-   locator, for example `1AT106` / `JN45AB`. See [profiles](docs/OPERATING_PROFILES.md).
-2. In **Settings → Time synchronization**, measure and apply regional/custom NTP
-   (IP or hostname), or GPS with precise location permission. There is no manual
-   offset. GPS timing was verified on the S25 FE; the A51 did not obtain a fix.
-   See [time setup and limits](docs/UTC_RECEIVE_SLOTS.md).
-3. Select the built-in microphone and **Fast** or **Standard** under
-   **Settings → Audio & source**. On **Operate**, select **Phone speaker**,
-   press **Calibrate speaker**, then **Start RX** and grant microphone permission.
+The [Setup guide](docs/INTERFACE.md#setup-guide) opens until you have a
+saved station. Returning operators go straight to **Operate** and can reopen
+the guide from **Settings**. You can listen before saving a callsign.
+
+1. Save a complete CB callsign and a 4- or 6-character Maidenhead locator,
+   for example `1AT106` / `JN45AB`. For phone audio, keep the default
+   [profile](docs/OPERATING_PROFILES.md) and select the built-in microphone.
+   Applying another profile stops the session and clears time correction.
+2. Check automatic time synchronization. If needed, use **Time synchronization**
+   to measure and apply regional or custom NTP (IP or hostname) or GPS with
+   precise location permission. See [time setup and limits](docs/UTC_RECEIVE_SLOTS.md).
+3. For replies, select **Phone speaker** and press **Calibrate speaker**.
+   Press **Start RX**, allow notifications and microphone access when prompted,
+   then choose **View received messages**.
    Complete receive windows appear in Received. Plain **Monitor** needs no time
    correction but cannot supply the timed FT8 RX prerequisite for sending.
 4. Tap a received message for details. **Use peer** selects a complete decoded CB sender and suggests a reply,

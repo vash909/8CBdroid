@@ -92,7 +92,8 @@ fun OperatePanel(station: StationSettingsUiState, source: OperatingSource, captu
     val receiving = if (source == OperatingSource.LOCAL) capture.phase != CapturePhase.IDLE || capture.awaitingPermission else lan.active || lan.busy
     val rows = remember(source, capture.live.rows, lan.connection.decodes, station.saved?.callsign) { activityMessages(source, capture, lan, station.saved?.callsign.orEmpty()) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val small = source == OperatingSource.LOCAL || maxHeight < 740.dp || LocalDensity.current.fontScale > 1.2f || capture.error != null || lan.error != null
+        val stackHeader = maxWidth < 360.dp || LocalDensity.current.fontScale > 1.25f
+        val small = stackHeader || source == OperatingSource.LOCAL || maxHeight < 740.dp || LocalDensity.current.fontScale > 1.2f || capture.error != null || lan.error != null
         Column(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxWidth().weight(1f).then(if (small) Modifier.verticalScroll(rememberScrollState()) else Modifier)
             .padding(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -105,8 +106,18 @@ fun OperatePanel(station: StationSettingsUiState, source: OperatingSource, captu
                     Text(if (pendingQsos > 0) "Logbook · $pendingQsos pending" else "Logbook")
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
+            if (source == OperatingSource.LOCAL) {
+                Text(routeSummary(source, capture, manual), style = MaterialTheme.typography.bodySmall, color = RadioColors.olive)
+                if (time.refreshWarning != null || !time.periodCorrected) {
+                    TextButton(onClick = { onDestination(AppDestination.TIME) },
+                        modifier = Modifier.semantics { contentDescription = "Time synchronization warning: ${time.refreshWarning ?: time.clockLabel()}" }) {
+                        Text(time.clockLabel(), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+            @Composable
+            fun dialInfo(modifier: Modifier) {
+                Column(modifier) {
                     Text("8CBdroid", style = MaterialTheme.typography.labelMedium,
                         fontFamily = FontFamily.Monospace, color = RadioColors.gold)
                     val dial = if (source == OperatingSource.LOCAL) String.format(Locale.ROOT, "%.3f", referenceFrequencyHz / 1_000_000.0) else lan.connection.status?.let {
@@ -120,12 +131,10 @@ fun OperatePanel(station: StationSettingsUiState, source: OperatingSource, captu
                     Text(if (source == OperatingSource.LOCAL) "PROFILE REFERENCE DIAL" else "DESKTOP DIAL · READ ONLY",
                         style = MaterialTheme.typography.labelSmall, color = RadioColors.muted)
                 }
-                Column(horizontalAlignment = Alignment.End) {
-                    if (source == OperatingSource.LOCAL && time.refreshWarning != null) TextButton(
-                        onClick = { onDestination(AppDestination.TIME) },
-                        modifier = Modifier.semantics { contentDescription = "Time synchronization warning: ${time.refreshWarning}" }) {
-                        Text("⚠", color = MaterialTheme.colorScheme.error)
-                    }
+            }
+            @Composable
+            fun stationInfo() {
+                Column(horizontalAlignment = if (stackHeader) Alignment.Start else Alignment.End) {
                     TextButton(onClick = { onDestination(AppDestination.STATION) }, contentPadding = PaddingValues(horizontal = 4.dp)) {
                         Text(station.saved?.callsign?.takeIf { it.isNotBlank() } ?: "Set station")
                         station.saved?.grid?.takeIf { it.isNotBlank() }?.let { Text(" / $it", color = RadioColors.muted, style = MaterialTheme.typography.labelSmall) }
@@ -139,6 +148,13 @@ fun OperatePanel(station: StationSettingsUiState, source: OperatingSource, captu
                         (manual.autoSequence.active || manual.autoSequence.cqTransmissions > 0))
                         Text("CQ ${manual.autoSequence.cqTransmissions}/20", style = MaterialTheme.typography.labelSmall, color = RadioColors.olive)
                 }
+            }
+            if (stackHeader) {
+                dialInfo(Modifier.fillMaxWidth())
+                stationInfo()
+            } else Row(verticalAlignment = Alignment.CenterVertically) {
+                dialInfo(Modifier.weight(1f))
+                stationInfo()
             }
             Surface(shape = MaterialTheme.shapes.small, border = BorderStroke(1.dp, RadioColors.line)) {
                 Box(Modifier.padding(6.dp)) {

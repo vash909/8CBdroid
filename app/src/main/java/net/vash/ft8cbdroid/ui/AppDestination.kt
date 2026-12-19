@@ -3,7 +3,7 @@ package net.vash.ft8cbdroid.ui
 /** Presentation routes only. Receive service ownership is independent of navigation. */
 enum class AppDestination(val title: String) {
     OPERATE("Operate"), SETTINGS("Settings"), CHAT("Chat"),
-    PROFILES("Operating profiles"), STATION("Station"), AUDIO("Audio & source"), TIME("Time synchronization"),
+    GUIDE("Setup guide"), PROFILES("Operating profiles"), STATION("Station"), AUDIO("Audio & source"), TIME("Time synchronization"),
     LAN("WSJT-CB LAN"), USB("USB / CAT"), CAPTURE("Microphone tools"),
     MESSAGES("Message tools"), RECORDINGS("Recorded audio"), LOGBOOK("Logbook"), DIAGNOSTICS("Session diagnostics");
     val showsReceiver get() = this == OPERATE || this == CAPTURE

@@ -731,3 +731,23 @@ recreation have passed with a real microphone. Within 20 seconds run
 `adb shell am force-stop net.vash.ft8cbdroid` to interrupt the test.
 Run `receive-cold` with another ID and check `cache/receive-cold-report.json`
 for no RX or TX restart. Physical USB, radio keying and RF remain unverified.
+
+## Setup guide
+
+Use the matching debug and test APKs on an unlocked phone. Save a valid
+station, apply a phone audio profile, allow microphone and notifications,
+and provide working NTP. Disconnect any radio.
+
+```sh
+adb shell am instrument -w -e scenario setup-guide -e preview_run setup1 \
+  net.vash.ft8cbdroid.test/net.vash.ft8cbdroid.validation.WaveformPhoneChecks
+```
+
+Look for `setup_result=PASS` and the matching ID in
+`cache/setup-guide-report.json`. The real path checks returning startup,
+silent calibration, microphone RX and stopping an armed message from Settings
+without sending it. A separate 320 dp, 150% text fixture uses an in-memory
+blank station to check the guide, LAN selection and log navigation.
+Rotate with the guide open and verify the current page and reachable controls.
+Check that a missing permission offers Android settings and that returning
+updates its status. The JVM suite covers text contrast and route/time state.

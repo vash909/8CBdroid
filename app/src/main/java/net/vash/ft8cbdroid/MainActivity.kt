@@ -75,8 +75,16 @@ import net.vash.ft8cbdroid.settings.StationSettingsUiState
 class MainActivity : ComponentActivity() {
     val receiveRuntime get() = (application as EightCbApplication).receiver
     private val outputOwner = Any()
+    private var permissions by mutableStateOf(ReceivePermissions())
+    private fun refreshPermissions() {
+        permissions = ReceivePermissions(
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED,
+            getSystemService(NotificationManager::class.java).areNotificationsEnabled())
+    }
+    override fun onResume() { super.onResume(); refreshPermissions() }
     private var pendingReceive: (() -> Unit)? = null
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        refreshPermissions()
         val action = pendingReceive; pendingReceive = null
         if (granted && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) action?.invoke()
         else receiveRuntime.session.error("Allow receive notifications, then press Start RX again.")
@@ -97,6 +105,7 @@ class MainActivity : ComponentActivity() {
     }
     private lateinit var captureViewModel: CaptureViewModel
     private val microphonePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        refreshPermissions()
         captureViewModel.permissionResult(it)
     }
     private val microphoneDestination = registerForActivityResult(ActivityResultContracts.CreateDocument("audio/wav")) {
@@ -200,6 +209,12 @@ class MainActivity : ComponentActivity() {
             }
             EightCbApp(
                 station = station,
+                permissions = permissions,
+                openPermissions = {
+                    startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", packageName, null)))
+                },
+                elapsedNanos = { android.os.SystemClock.elapsedRealtimeNanos() },
                 chatContent = { openStation ->
                     val chatState by chat.uiState.collectAsStateWithLifecycle()
                     ChatPanel(chatState, chat, openStation)
@@ -359,6 +374,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun EightCbApp(
     station: StationSettingsUiState,
+    permissions: ReceivePermissions = ReceivePermissions(),
+    openPermissions: () -> Unit = {},
+    elapsedNanos: () -> Long = { 0L },
     chatContent: @Composable (() -> Unit) -> Unit = {},
     diagnosticsContent: @Composable () -> Unit = {},
     receiveSession: ReceiveSessionState = ReceiveSessionState(),
@@ -445,17 +463,39 @@ fun EightCbApp(
     onQueuePtt: (RadioSnapshot) -> Unit = {},
     onResumeReceive: (Boolean) -> Unit = {},
 ) {
-    var destination by rememberSaveable { mutableStateOf(AppDestination.OPERATE) }
+    var selectedPage by rememberSaveable { mutableStateOf<AppDestination?>(null) }
+    var returnToGuide by rememberSaveable { mutableStateOf(false) }
+    val destination = selectedPage ?: initialPage(station, receiveSession.active || manual.hasTxOperation)
+    if (destination == null) {
+        RadioTheme { Surface(Modifier.fillMaxSize()) { Text("Loading station…", Modifier.safeDrawingPadding()) } }
+        return
+    }
+    // Saving a station must not dismiss the rest of the guide.
+    SideEffect { if (selectedPage == null) selectedPage = destination }
+    val pending = logbook.snapshot.pending.size + logbook.unsavedCompletions
     val source = if (profiles.receiveLan) OperatingSource.LAN else OperatingSource.LOCAL
     val pageStates = rememberSaveableStateHolder()
     fun navigate(next: AppDestination) {
         if (destination == AppDestination.OPERATE && next != destination) onLeaveOperate()
         if (destination == AppDestination.MESSAGES && next != destination) onStopPreview()
-        destination = next
+        returnToGuide = (destination == AppDestination.GUIDE || returnToGuide) &&
+            next.tab == AppDestination.SETTINGS && next != AppDestination.GUIDE && next != AppDestination.SETTINGS
+        selectedPage = next
+    }
+    fun startRx() {
+        if (source == OperatingSource.LAN) onStartLan() else {
+            onDecodeLive(true)
+            onAssembleUtc(true)
+            onStartCapture()
+        }
     }
     BackHandler(enabled = destination != AppDestination.OPERATE) {
-        navigate(if (destination.tab == AppDestination.SETTINGS && destination != AppDestination.SETTINGS)
-            AppDestination.SETTINGS else AppDestination.OPERATE)
+        navigate(when {
+            returnToGuide -> AppDestination.GUIDE
+            destination == AppDestination.GUIDE || destination == AppDestination.SETTINGS ||
+                destination == AppDestination.CHAT -> AppDestination.OPERATE
+            else -> AppDestination.SETTINGS
+        })
     }
     RadioTheme {
         Scaffold(
@@ -465,23 +505,35 @@ fun EightCbApp(
                     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         val warning = ptt == PttPhase.UNCERTAIN || ptt == PttPhase.RELEASING
+                        val owner = outputOwnerLabel(manual, waveform.isPlaying)
                         Text(when (ptt) {
                             PttPhase.UNCERTAIN -> "PTT release unconfirmed. Stop TX on the radio. Reopen USB / CAT and read RX on the same model."
                             PttPhase.RELEASING -> "Releasing PTT. Stop TX on the radio if RX does not return."
-                            PttPhase.ACTIVE -> "CAT PTT active"
-                            PttPhase.KEYING -> "Checking CAT PTT…"
-                            else -> "CAT slot queued"
+                            PttPhase.ACTIVE -> "$owner · CAT PTT active"
+                            PttPhase.KEYING -> "$owner · Checking CAT PTT…"
+                            else -> "$owner · CAT slot queued"
                         }, Modifier.weight(1f), color = if (warning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-                        if (!warning) TextButton(onClick = { onStopTx(); onStopPreview() }) { Text("Stop TX") }
+                        if (!warning || manual.hasTxOperation || waveform.isPlaying)
+                            TextButton(onClick = { onStopTx(); onStopPreview() }) { Text("Stop TX") }
+                        else if (receiveSession.active) TextButton(onClick = onStopSession) { Text("Stop RX") }
                     }
-                } else if (receiveSession.active || receiveSession.error != null || manual.hasTxOperation) Surface {
+                } else if (receiveSession.active || receiveSession.error != null || manual.hasTxOperation || waveform.isPlaying) Surface {
                     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Text(receiveSession.error ?: operatingSummary(manual, receiveSession),
-                            modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                        if (manual.hasTxOperation)
-                            TextButton(onClick = onStopTx) { Text("Stop TX") }
-                        if (receiveSession.active) TextButton(onClick = onStopSession) {
-                            Text(if (manual.hasTxOperation) "Stop session" else "Stop RX")
+                        val owner = outputOwnerLabel(manual, waveform.isPlaying)
+                        val message = when {
+                            waveform.isPlaying -> owner
+                            manual.hasTxOperation -> "$owner · ${manual.route.label}\n${operatingSummary(manual, receiveSession)}"
+                            else -> receiveSession.error ?: operatingSummary(manual, receiveSession)
+                        }
+                        Text(message, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                            color = if (receiveSession.error != null && !manual.hasTxOperation) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.onSurface)
+                        Column {
+                            if (waveform.isPlaying) TextButton(onClick = onStopPreview) { Text("Stop preview") }
+                            else if (manual.hasTxOperation) TextButton(onClick = onStopTx) { Text("Stop TX") }
+                            if (receiveSession.active) TextButton(onClick = onStopSession) {
+                                Text(if (manual.hasTxOperation) "Stop session" else "Stop RX")
+                            }
                         }
                     }
                 }
@@ -499,25 +551,26 @@ fun EightCbApp(
                 pageStates.SaveableStateProvider(destination.name) {
                 when (destination) {
                     AppDestination.OPERATE -> OperatePanel(station, source, capture, lan, time, ::navigate,
-                        onReceive = {
-                            if (source == OperatingSource.LAN) onStartLan() else {
-                                onDecodeLive(true); onAssembleUtc(true); onStartCapture()
-                            }
-                        }, onMonitor = { onDecodeLive(false); onAssembleUtc(false); onStartCapture() },
+                        onReceive = ::startRx, onMonitor = { onDecodeLive(false); onAssembleUtc(false); onStartCapture() },
                         onStop = { if (source == OperatingSource.LAN) onStopLan() else onStopCapture() },
                         onView = onSpectrumView, spectrum = compactSpectrumContent,
                         profileName = profiles.applied?.name, referenceFrequencyHz = profiles.applied?.referenceFrequencyHz ?: 27_265_000L,
                         profileReady = profiles.ready, manual = manual, manualActions = manualActions,
                         workedCalls = logbook.snapshot.workedCalls(station.saved?.callsign.orEmpty()),
-                        workedAvailable = logbook.workedAvailable, pendingQsos = logbook.snapshot.pending.size + logbook.unsavedCompletions)
+                        workedAvailable = logbook.workedAvailable, pendingQsos = pending)
                     AppDestination.CHAT -> chatContent { navigate(AppDestination.STATION) }
                     else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                         .padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (destination != AppDestination.SETTINGS) TextButton(onClick = { navigate(AppDestination.SETTINGS) },
-                            contentPadding = PaddingValues(0.dp)) { Text("← All settings") }
+                        if (destination != AppDestination.SETTINGS && destination != AppDestination.GUIDE)
+                            TextButton(onClick = { navigate(if (returnToGuide) AppDestination.GUIDE else AppDestination.SETTINGS) },
+                                contentPadding = PaddingValues(0.dp)) { Text(if (returnToGuide) "← Back to guide" else "← All settings") }
                         Text(destination.title, style = MaterialTheme.typography.headlineLarge)
                         when (destination) {
                             AppDestination.SETTINGS -> SettingsMenu(::navigate)
+                            AppDestination.GUIDE -> SetupGuide(station,
+                                { StationSettingsPanel(station, onCallsignChange, onGridChange, onSaveStation, onRetryLoad) },
+                                profiles, capture, lan, time, permissions, receiveSession, manual, manualActions,
+                                manual.calibratedAt(elapsedNanos()), pending, ::navigate, ::startRx, openPermissions)
                             AppDestination.PROFILES -> profilesContent()
                             AppDestination.LOGBOOK -> logbookContent()
                             AppDestination.DIAGNOSTICS -> diagnosticsContent()
