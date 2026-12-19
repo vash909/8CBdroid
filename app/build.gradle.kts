@@ -16,6 +16,9 @@ android {
         testInstrumentationRunner = "net.vash.ft8cbdroid.validation.WaveformPhoneChecks"
     }
     sourceSets["androidTest"].assets.srcDir("../core/src/test/resources/wsjtcb/adif")
+    sourceSets["androidTest"].assets.srcDir("../core/src/test/resources/wsjtcb")
+    sourceSets["androidTest"].java.srcDir("src/replay/kotlin")
+    sourceSets["test"].java.srcDir("src/replay/kotlin")
     androidResources { localeFilters += "en" }
     buildFeatures { compose = true }
     compileOptions {

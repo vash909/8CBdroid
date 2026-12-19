@@ -45,7 +45,7 @@ data class QsoRecord(val id: String, val completionId: String?, val version: Int
     val timeBasis: QsoTimeBasis = QsoTimeBasis.OPERATOR_UTC) {
     val mode get() = "FT8"
     val routeDescription get() = when (origin) {
-        QsoOrigin.LOCAL_AUDIO -> "Built-in phone microphone / speaker"
+        QsoOrigin.LOCAL_AUDIO -> "Local audio"
         QsoOrigin.MANUAL -> "Operator entry; route unverified"
         QsoOrigin.ADIF_IMPORT -> "Imported ADIF; route unverified"
         QsoOrigin.WSJT_CB_LAN -> "WSJT-CB LAN · route unverified"

@@ -33,6 +33,27 @@ route loss, replacement, failed timestamp continuity and pending permission
 cancellation. [Physical USB tests](MICROPHONE_CAPTURE.md#usb-reception)
 remain separate.
 
+### Manual QSO replay
+
+With matching debug and test APKs, run the silent replay on an unlocked phone.
+
+```sh
+adb shell am instrument -w -e scenario manual-replay -e preview_run local \
+  net.vash.ft8cbdroid.test/net.vash.ft8cbdroid.validation.WaveformPhoneChecks
+adb exec-out run-as net.vash.ft8cbdroid cat cache/logbook-report.json
+```
+
+Expect PASS, six completed exchanges and three interrupted finals. Each role
+uses the pinned WSJT-CB payload sequence with phone audio and CAT, USB audio
+and VOX, and USB audio and CAT. The test substitutes the audio devices, clock,
+PTT and signal reports. It runs the native codec in memory, checks receiver
+exclusion and recovery, cancels and reopens a review, and verifies both ADIF
+band policies after reopening an isolated SQLite log. No physical radio or
+USB qualification follows from this test. The JVM test uses the same script
+with a payload loopback.
+
+### USB output
+
 With the matching debug and test APKs, run the simulated USB output check.
 
 ```sh

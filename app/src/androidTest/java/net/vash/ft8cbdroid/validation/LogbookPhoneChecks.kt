@@ -81,7 +81,10 @@ class LogbookPhoneChecks(private val instrumentation: Instrumentation, private v
         var manifest: JSONObject? = null; var preserveForRestart = false
         try {
             require(run.matches(Regex("[a-zA-Z0-9-]{1,64}")))
-            if (scenario == "logbook-store") {
+            if (scenario == "manual-replay") {
+                checkManualReplay(instrumentation, run, report)
+                report.put("result", "PASS")
+            } else if (scenario == "logbook-store") {
                 report.put("store", runBlocking { LogbookStoreChecks.run(context, run) }).put("result", "PASS")
             } else if (scenario == "logbook-cleanup") {
                 manifest = readManifest(); cleanup(manifest); report.put("result", "PASS")
