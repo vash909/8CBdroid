@@ -221,7 +221,16 @@ before sharing them.
 
 ## CI artifacts and release boundary
 
-The existing GitHub workflow runs on main pushes, PRs and manual dispatch:
+The [Android workflow](../.github/workflows/android.yml) runs for pull requests
+and pushes to `main` when the diff includes a build, source, resource, test,
+workflow or other file outside its documentation filters. A manual run always
+builds the selected revision.
+
+Changes limited to the root Markdown files or license, Markdown guides under
+`docs/`, `.github/` or directly under `reference/wsjtcb/`, and PNG, JPEG or WebP
+images under `docs/images/` produce no APK. Check the rendered pages, local
+links, examples and images. To download an APK, choose a successful Android
+run for the most recent application change.
 
 | Job/artifact | Contents |
 | --- | --- |
