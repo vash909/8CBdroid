@@ -1,7 +1,7 @@
 # Manual FT8 operation
 
 **Operate** sends one FT8 message at a time. [AutoSeq](AUTOSEQ.md) and
-hold-to-answer require phone input and output with VOX. LAN is receive-only.
+hold-to-answer use the same local routes. LAN is receive-only.
 
 ## Experimental USB and CAT routes
 
@@ -21,8 +21,8 @@ within reach. A cable failure can prevent PTT release.
    can key. A stale or mismatched read blocks output. No automatic tuning occurs.
 4. Return to Operate. Review the route, dial, message, level and period.
    **Enable TX** arms one slot. **Send one slot** can key the radio.
-   Stay on Operate until playback and release finish. Leaving the page or
-   backgrounding cancels hardware output. Use **Stop TX** to cancel explicitly.
+   Leaving Operate or switching apps keeps the session active. Use **Stop TX**
+   in the app or notification to cancel. Check the radio if release is uncertain.
 5. Check RX on the radio. An uncertain release requires immediate manual
    intervention and a new RX read on the same model. Only successful playback
    and, for CAT, confirmed release allow automatic input recovery and a Sent entry.
@@ -103,11 +103,11 @@ restart RX. Check the displayed error, start RX and enable/send again; nothing
 resumes silently. The session notification and every page expose **Stop TX**
 while armed or active; **Stop session** ends RX and TX together.
 
-With phone input and output, VOX and an explicitly started microphone session, navigating, recreating the
+With an explicitly started local RX session, navigating, recreating the
 Activity, switching apps and screen-off preserve the same manual output owner.
-Speaker selection/calibration and QSO tracking survive these transitions.
+Output selection/calibration and QSO tracking survive these transitions.
 Standalone calibration/tone without RX and Message tools previews remain
-foreground-only. Applying a profile or changing operating setup clears speaker
+foreground-only. Applying a profile or changing operating setup clears output
 selection/calibration. A new process restores neither queued work nor armed TX;
 station/profile/server preferences remain saved. Cancelled output cannot silently
 resume its paused input. See [continuous sessions](CONTINUOUS_RECEPTION.md).

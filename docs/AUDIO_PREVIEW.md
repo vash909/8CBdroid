@@ -50,8 +50,8 @@ name and ID. Check the media volume and start with low preview gain.
 - With recovery enabled, successful output can reopen the same previously
   active input after cleanup and 500 ms. A partial slot, interruption or
   device change requires an explicit restart.
-- Operate also supports USB for manual slots with VOX or CAT.
-  AutoSeq and Message tools CAT PTT still use the speaker. Bluetooth and wired analog output are unavailable.
+- Operate also supports USB for manual slots and AutoSeq with VOX or CAT.
+  Message tools CAT PTT still uses the speaker. Bluetooth and wired analog output are unavailable.
 
 ## Backend and boundaries
 

@@ -21,6 +21,7 @@ import net.vash.ft8cbdroid.core.*
 import net.vash.ft8cbdroid.core.audio.*
 import net.vash.ft8cbdroid.core.profile.*
 import net.vash.ft8cbdroid.core.radio.ScheduledPtt
+import net.vash.ft8cbdroid.usb.AutomaticPtt
 import net.vash.ft8cbdroid.core.message.*
 import net.vash.ft8cbdroid.core.time.*
 import org.junit.*
@@ -88,10 +89,11 @@ class ManualOperatingViewModelTest {
         }
         override fun close() {}
     }
+    private var automaticCat: AutomaticPtt? = null
     private fun model(engine: Engine = Engine(), player: Player = Player(), prepare: suspend () -> Unit = {}, rx: Flow<CaptureUiState> = emptyFlow(), recovery: suspend () -> Unit = {}, completion: (net.vash.ft8cbdroid.core.logbook.QsoCompletion) -> Unit = {}, authorize: (ManualPhase) -> Unit = {}, automaticPreparation: suspend () -> Unit = {}): ManualOperatingViewModel {
         val store = ViewModelStore().also(stores::add)
         return ViewModelProvider(store, viewModelFactory { initializer {
-            ManualOperatingViewModel(engine, player, coordinator, clock, { receiving }, prepare, dispatcher, rx, prepareAutomaticReceive = automaticPreparation, awaitAutomaticRecovery = recovery, completedQso = completion, authorizeOutput = authorize)
+            ManualOperatingViewModel(engine, player, coordinator, clock, { receiving }, prepare, dispatcher, rx, prepareAutomaticReceive = automaticPreparation, awaitAutomaticRecovery = recovery, completedQso = completion, automaticPtt = { automaticCat }, authorizeOutput = authorize)
         } })[ManualOperatingViewModel::class.java]
     }
     private fun sync() { val r = source.read(); clock.apply(TimeMeasurement("NTP/test", r.monotonicNanos, r.unixMillis * 1_000_000, 1.0, r)) }
@@ -246,9 +248,35 @@ class ManualOperatingViewModelTest {
     }
     private fun automaticInput() = liveInput().copy(earlyWindows = true)
     private suspend fun TestScope.at(ms: Long) { advanceTimeBy(ms - scheduler.currentTime); runCurrent() }
-    @Test fun twentyRealOutputConfirmationsContinuePastTenMinuteTimeAgeAndStopWithTheCounter() = runTest(dispatcher) {
+    private val phoneCat = ManualRoute(cat = true)
+    private val usbVox = ManualRoute(AudioInputKind.USB, true)
+    private val usbCat = usbVox.copy(cat = true)
+    private var keys = 0
+    private var releases = 0
+    private var attached = true
+    private suspend fun TestScope.prepareRoute(route: ManualRoute, vm: ManualOperatingViewModel, player: Player,
+        rx: MutableStateFlow<CaptureUiState>) {
+        val id = if (route.usbOutput) -4 else 3
+        player.outputs.value = listOf(PreviewOutput(id, "Fixture", route.usbOutput))
+        rx.value = rx.value.copy(inputs = listOf(AudioInput(1, "Fixture", route.input)))
+        automaticCat = AutomaticPtt({ attached }, ScheduledPtt { _, _, play ->
+            check(!receiving && route.cat && attached)
+            keys++
+            try { play() } finally { releases++ }
+        })
+        runCurrent()
+        vm.context(StationIdentity("1AT106", "JN45"), true, 27_265_000, 1, route)
+        vm.output(id); vm.calibrate(); advanceTimeBy(501); runCurrent()
+        assertTrue(vm.uiState.value.canArm)
+    }
+
+    @Test fun twentyRealOutputConfirmationsContinuePastTenMinuteTimeAgeAndStopWithTheCounter() = twentyCalls(ManualRoute())
+    @Test fun twentyCallsWithPhoneCat() = twentyCalls(phoneCat)
+    @Test fun twentyCallsWithUsbVox() = twentyCalls(usbVox)
+    @Test fun twentyCallsWithUsbCat() = twentyCalls(usbCat)
+    private fun twentyCalls(route: ManualRoute) = runTest(dispatcher) {
         val rx = MutableStateFlow(automaticInput()); val player = Player(); val vm = model(player = player, rx = rx)
-        ready(vm); vm.startAutomatic(true); runCurrent()
+        prepareRoute(route, vm, player, rx); vm.startAutomatic(true); runCurrent()
         for (index in 1..20) {
             val target = index * 30_000L
             at(target - 1700)
@@ -264,6 +292,9 @@ class ManualOperatingViewModelTest {
         assertFalse(vm.uiState.value.autoSequence.active); assertFalse(vm.uiState.value.armed)
         assertEquals(20, vm.uiState.value.sent.size); assertTrue(vm.uiState.value.autoSequence.reason.contains("20 calls"))
         assertNotNull(clock.snapshot()); assertNull(vm.uiState.value.error)
+        assertEquals(if (route.cat) 20 else 0, keys)
+        assertEquals(keys, releases)
+        assertTrue(vm.uiState.value.sent.all { it.route == route })
     }
     @Test fun heldFreshDecodeSelectsSenderAndStartsTheNextOppositePeriodWithoutAnotherEnable() = runTest(dispatcher) {
         val rx = MutableStateFlow(automaticInput()); val player = Player(); val vm = model(player = player, rx = rx)
@@ -361,10 +392,14 @@ class ManualOperatingViewModelTest {
         assertEquals(1_800_000_060_000, vm.uiState.value.sent.first().utcMillis)
         vm.stop()
     }
-    @Test fun automaticCallingConsumesEarlyQualifiedRepliesAndConfirmsOnlyActualWaveforms() = runTest(dispatcher) {
+    @Test fun automaticCallingConsumesEarlyQualifiedRepliesAndConfirmsOnlyActualWaveforms() = calling(ManualRoute())
+    @Test fun callingWithPhoneCat() = calling(phoneCat)
+    @Test fun callingWithUsbVox() = calling(usbVox)
+    @Test fun callingWithUsbCat() = calling(usbCat)
+    private fun calling(route: ManualRoute) = runTest(dispatcher) {
         val logged = mutableListOf<net.vash.ft8cbdroid.core.logbook.QsoCompletion>()
         val rx = MutableStateFlow(automaticInput()); val player = Player(); val vm = model(player = player, rx = rx, completion = logged::add)
-        ready(vm); vm.startAutomatic(true); runCurrent(); assertTrue(vm.uiState.value.autoSequence.active)
+        prepareRoute(route, vm, player, rx); vm.startAutomatic(true); runCurrent(); assertTrue(vm.uiState.value.autoSequence.active)
         at(44_000); assertEquals("CQ 1AT106", vm.uiState.value.sent.single().text)
         suspend fun incoming(time: Long, slot: Long, text: String, run: Long) {
             at(time)
@@ -386,6 +421,9 @@ class ManualOperatingViewModelTest {
         assertEquals(1, logged.size); assertEquals(1_800_000_030_000L, logged.single().details.startedUtcMillis)
         assertEquals(1_800_000_120_000L, logged.single().details.endedUtcMillis)
         assertEquals(-12, logged.single().details.sentReport); assertEquals(-7, logged.single().details.receivedReport)
+        assertEquals(if (route.cat) 3 else 0, keys)
+        assertEquals(keys, releases)
+        assertTrue(vm.uiState.value.sent.all { it.route == route })
     }
     @Test fun automaticStopEditsClockLossAndBackendFailureCannotRepeatOrRearm() = runTest(dispatcher) {
         for (change in listOf<(ManualOperatingViewModel) -> Unit>({ it.stop() }, { it.frequency("1200") }, { clock.reset() })) {
@@ -400,10 +438,14 @@ class ManualOperatingViewModelTest {
             assertFalse(vm.uiState.value.autoSequence.active); assertFalse(vm.uiState.value.armed); assertTrue(vm.uiState.value.sent.isEmpty()); assertTrue(logged.isEmpty())
         }
     }
-    @Test fun automaticAnswerCompletesAfterTheConfirmed73AndNeverRestartsCalling() = runTest(dispatcher) {
+    @Test fun automaticAnswerCompletesAfterTheConfirmed73AndNeverRestartsCalling() = answering(ManualRoute())
+    @Test fun answeringWithPhoneCat() = answering(phoneCat)
+    @Test fun answeringWithUsbVox() = answering(usbVox)
+    @Test fun answeringWithUsbCat() = answering(usbCat)
+    private fun answering(route: ManualRoute) = runTest(dispatcher) {
         val logged = mutableListOf<net.vash.ft8cbdroid.core.logbook.QsoCompletion>()
         val rx = MutableStateFlow(automaticInput()); val player = Player(); val vm = model(player = player, rx = rx, completion = logged::add)
-        ready(vm); at(13_550)
+        prepareRoute(route, vm, player, rx); at(13_550)
         val cq = decoded("CQ 26AT101", 1_800_000_000_000L).copy(capturedSamples = 162000)
         rx.value = rx.value.copy(live = LiveReceiveState(rows = listOf(cq))); runCurrent()
         assertTrue(vm.answerDecode(cq)); runCurrent()
@@ -426,6 +468,9 @@ class ManualOperatingViewModelTest {
         assertEquals(1_800_000_090_000L, logged.single().details.endedUtcMillis)
         assertEquals(1500, logged.single().txAudioHz); assertEquals(27_265_000L, logged.single().details.dialHz)
         vm.resetQso(); vm.stop(); runCurrent(); assertEquals(1, logged.size)
+        assertEquals(if (route.cat) 3 else 0, keys)
+        assertEquals(keys, releases)
+        assertTrue(vm.uiState.value.sent.all { it.route == route })
     }
     @Test fun qualifiedLiveReportSuggestsRReportWithoutChangingOrArmingManualTx() = runTest(dispatcher) {
         val rx = MutableStateFlow(liveInput()); val player = Player(); val vm = model(player = player, rx = rx)
@@ -555,6 +600,29 @@ class ManualOperatingViewModelTest {
         assertEquals("RX uncertain", vm.uiState.value.error)
         assertFalse(receiving)
         assertTrue(vm.uiState.value.sent.isEmpty())
+    }
+
+    @Test fun catLossBetweenSlotsStopsAndReconnectNeverRestarts() = runTest(dispatcher) {
+        val rx = MutableStateFlow(automaticInput()); val player = Player(); val vm = model(player = player, rx = rx)
+        prepareRoute(usbCat, vm, player, rx)
+        vm.startAutomatic(true); at(44_000)
+        assertEquals(1, releases)
+        attached = false; advanceTimeBy(100); runCurrent()
+        assertFalse(vm.uiState.value.autoSequence.active)
+        attached = true; advanceTimeBy(60_000); runCurrent()
+        assertEquals(1, keys); assertFalse(vm.uiState.value.armed)
+    }
+
+    @Test fun competingBenchStopJoinsCatReleaseAndDiscardsIncompleteOutput() = runTest(dispatcher) {
+        val rx = MutableStateFlow(automaticInput()); val player = Player(); val vm = model(player = player, rx = rx)
+        prepareRoute(usbCat, vm, player, rx)
+        vm.startAutomatic(true); at(31_000)
+        assertEquals(1, keys); assertEquals(0, releases)
+        vm.stopAndJoin("Bench output selected.")
+        assertEquals(1, releases)
+        assertFalse(vm.uiState.value.hasTxOperation)
+        assertTrue(vm.uiState.value.sent.isEmpty())
+        assertFalse(receiving)
     }
 
     @Test fun usbDetachCancelsKeyingAndNeverSelectsTheSpeaker() = runTest(dispatcher) {

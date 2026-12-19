@@ -15,6 +15,9 @@ import net.vash.ft8cbdroid.hamlib.NativeRadioReader
 import net.vash.ft8cbdroid.core.*
 import net.vash.ft8cbdroid.profile.ProfilesUiState
 
+/** Bound to one open port and profile. Each slot still performs a full radio preflight. */
+class AutomaticPtt(val current: () -> Boolean, val slot: ScheduledPtt)
+
 enum class PortPhase { CLOSED, OPENING, OPEN, CLOSING }
 data class PortState(val phase: PortPhase = PortPhase.CLOSED, val config: UsbRadioConfig? = null,
     val notice: String? = null, val reading: Boolean = false, val snapshot: RadioSnapshot? = null,
@@ -45,39 +48,53 @@ class UsbViewModel(private val inventory: UsbInventory, private val radio: Radio
     private var pttJob: Job? = null
     private var recoveryModel: HamlibModelRef? = null
 
-    fun manualPtt(dialHz: Long): ScheduledPtt? {
+    fun manualPtt(dialHz: Long): ScheduledPtt? = checkedRead(dialHz)?.let(::scheduledPtt)
+
+    private fun checkedRead(dialHz: Long): RadioSnapshot? {
         val profile = profiles.value.applied ?: return null
         val model = profile.radio ?: return null
         val read = port.value.snapshot ?: return null
         if (!profiles.value.supportsStatus() || !read.canKey(model.id) || read.frequencyHz != dialHz ||
             profile.referenceFrequencyHz != dialHz || keying.value != PttPhase.IDLE) return null
-        return scheduledPtt(read)
+        return read
     }
 
-    /** Bind the explicit queue action to this session and this exact read. */
-    fun scheduledPtt(before: RadioSnapshot): ScheduledPtt {
+    fun automaticPtt(dialHz: Long): AutomaticPtt? {
+        val before = checkedRead(dialHz) ?: return null
+        return bindPtt(before, repeat = true).takeIf { it.current() }
+    }
+
+    /** Bench and manual sends consume one read. AutoSeq retains only its own post-release state. */
+    fun scheduledPtt(before: RadioSnapshot): ScheduledPtt = bindPtt(before, repeat = false).slot
+
+    private fun bindPtt(before: RadioSnapshot, repeat: Boolean): AutomaticPtt {
         val owner = session
         val applied = profiles.value
-        return ScheduledPtt { plan, clock, playback ->
+        var expected: PortState? = port.value.takeIf { it.snapshot === before }
+        fun current(): Boolean = owner != null && owner.isActive && session === owner &&
+            profiles.value.revision == applied.revision && profiles.value.applied == applied.applied &&
+            port.value === expected && port.value.phase == PortPhase.OPEN && !port.value.reading &&
+            pttJob == null && keying.value == PttPhase.IDLE
+        return AutomaticPtt(::current, ScheduledPtt { plan, clock, playback ->
             refresh()
             val selected = applied.applied?.radio
-            val current = port.value
-            val config = current.config
+            val ready = port.value
+            val config = ready.config
             val devices = uiState.value
-            if (owner == null || !owner.isActive || session !== owner || selected == null ||
-                profiles.value.revision != applied.revision || profiles.value.applied != applied.applied ||
-                !profiles.value.supportsStatus() || !before.canKey(selected.id) ||
-                current.phase != PortPhase.OPEN || current.snapshot !== before || current.reading ||
+            if (!current() || selected == null || !profiles.value.supportsStatus() || !before.canKey(selected.id) ||
                 config == null || devices.error != null || !devices.hostAvailable || devices.pendingKey != null ||
-                devices.devices.none { it.endpoint(config.port, applied) == config } ||
-                pttJob != null || keying.value != PttPhase.IDLE)
+                devices.devices.none { it.endpoint(config.port, applied) == config })
                 throw SchedulingException("CAT session changed. Read the radio again before queueing PTT.")
             pttJob = currentCoroutineContext().job
-            port.value = current.copy(snapshot = null, notice = null)
+            expected = null
+            port.value = ready.copy(snapshot = null, notice = null)
             keying.value = PttPhase.WAITING
             try {
                 radio.scheduledPtt(selected, before) { keying.value = it }.play(plan, clock, playback)
-                port.value = port.value.copy(notice = "PTT released. Read status before another CAT slot.")
+                currentCoroutineContext().ensureActive()
+                check(keying.value == PttPhase.IDLE) { "PTT release unconfirmed." }
+                port.value = port.value.copy(notice = "PTT released. Read status before another manual slot.")
+                if (repeat) expected = port.value
             } catch (e: Exception) {
                 if (session === owner) stop("CAT slot ended. Reopen and read the radio before another attempt.", cancelSlot = false)
                 if (e is CancellationException || e is SchedulingException) throw e
@@ -87,7 +104,7 @@ class UsbViewModel(private val inventory: UsbInventory, private val radio: Radio
                 if (keying.value == PttPhase.UNCERTAIN) recoveryModel = selected
                 else keying.value = PttPhase.IDLE
             }
-        }
+        })
     }
 
     private data class Request(val before: RadioSnapshot? = null, val change: RadioChange? = null)

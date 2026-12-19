@@ -5,7 +5,7 @@ An Android FT8 client in development for CB / 11 metres, built around
 project documentation use English.
 
 **Current state:** phone-microphone FT8 reception, phone-speaker manual exchanges
-and explicitly started acoustic AutoSeq (up to 20 CQ attempts) are implemented. NTP/GPS time correction,
+and explicitly started AutoSeq (up to 20 CQ attempts) are implemented. NTP/GPS time correction,
 CB message generation, a 15-second period bar, compact message rows and a 2 Hz waterfall and continuous operating sessions
 support the phone-audio path. NTP/GPS sync starts automatically and retries every
 ten minutes; an existing correction stays in use if both sources fail. Started RX/TX/AutoSeq sessions continue across
@@ -27,10 +27,11 @@ Hamlib models, including the Yaesu FT-710. Choose the exact model and check
 the serial settings. Never rely on USB adapter identification to select a radio.
 After an RX reading, 16 models allow explicit FT8 dial presets and 12 also
 allow USB/LSB selection. Each change includes a fresh check and readback.
-[One-slot CAT PTT](docs/USB_CAT.md#one-slot-ptt) is opt-in for eight Yaesu
-NewCAT models. [Manual operation](docs/MANUAL_OPERATION.md) pairs phone
-or USB audio with operator-configured VOX or one-slot CAT PTT. USB and CAT
-sends require Operate to stay visible. AutoSeq remains phone-only with VOX.
+[Manual operation](docs/MANUAL_OPERATION.md) and [AutoSeq](docs/AUTOSEQ.md)
+pair phone or USB audio with operator-configured VOX or experimental
+[CAT PTT](docs/USB_CAT.md#one-slot-ptt) on eight Yaesu NewCAT models.
+Read RX on the profile dial before starting CAT AutoSeq. Each slot checks
+the radio again and requires confirmed release. Physical USB remains unverified.
 [USB reception](docs/MICROPHONE_CAPTURE.md#usb-reception) and
 [USB output](docs/AUDIO_PREVIEW.md#usb-output) use Android audio independently
 of serial control. Message tools also offers USB playback and speaker-only CAT.
@@ -41,7 +42,7 @@ Completed audio or a saved log entry does not independently confirm RF transmiss
 
 | Screen | Available behavior | Current boundary |
 | --- | --- | --- |
-| **Operate** | Local or LAN activity, CB country labels, All/CQ/To-me/Worked filters, compact waterfall, RX-frequency highlights, peer/messages, hold-to-answer, manual one-slot sends and acoustic AutoSeq. | Hold to answer uses phone audio with VOX. Manual TX requires synchronized time, a calibrated output and matching live FT8 RX. LAN remains read-only and carries no audio. |
+| **Operate** | Local or LAN activity, CB country labels, All/CQ/To-me/Worked filters, compact waterfall, RX-frequency highlights, peer/messages, hold-to-answer, manual one-slot sends and AutoSeq. | Holding a fresh local decode can key the radio. TX requires synchronized time, a calibrated output and matching live FT8 RX. LAN remains read-only and carries no audio. |
 | **Logbook** | Durable pending reviews, saved/manual/imported FT8 contacts, edit/search, ADIF exchange and full saved/pending backup/restore. Accessible from Operate and Settings. | A completed local exchange needs operator review. Imports never overwrite existing entries; possible duplicates need explicit selection. |
 | **Settings** | Station, operating profiles, source/decoder selection, NTP/GPS, LAN, USB serial ports, manual CAT controls and Hamlib diagnostics, microphone/message/WAV tools and session diagnostics. | USB serial is experimental. Physical radio control remains unverified. Recorded WAV import requires 15 seconds, mono PCM16, 12 kHz, at most 1 MiB. |
 | **Chat** | [Public operator chat](docs/INTERFACE.md#chat) in `#xzgroup` on Azzurra over TLS. | Accept the [rules](docs/CHAT_MODERATION.md) before connecting. Mute or block nicknames and review a user or message report before sending it by email. |

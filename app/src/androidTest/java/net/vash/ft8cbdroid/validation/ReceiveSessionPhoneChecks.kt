@@ -18,7 +18,8 @@ import org.json.JSONObject
 import java.io.File
 
 /** Real service, recorder, slot assembler, LAN socket, notifications and Activity lifecycle. */
-class ReceiveSessionPhoneChecks(private val instrumentation: Instrumentation, private val run: String, private val cold: Boolean = false) {
+class ReceiveSessionPhoneChecks(private val instrumentation: Instrumentation, private val run: String, private val cold: Boolean = false,
+    private val routes: Boolean = false) {
     private val context get() = instrumentation.targetContext
     private val runtime get() = (context.applicationContext as EightCbApplication).receiver
     private fun <T> main(block: () -> T): T {
@@ -78,6 +79,49 @@ class ReceiveSessionPhoneChecks(private val instrumentation: Instrumentation, pr
                 val manual = main { current.receiveRuntime.manual }
                 check(main { !manual.uiState.value.armed && !manual.uiState.value.autoSequence.active && manual.uiState.value.sent.isEmpty() })
                 report.put("cold_process_no_receive_or_tx_restart", true)
+            } else if (routes) {
+                val manual = main { runtime.manual }
+                val usb = main { runtime.usb }
+                await("local station") { manual.uiState.value.let { it.available && it.station?.isValid == true && it.outputs.isNotEmpty() } }
+                main {
+                    manual.output(manual.uiState.value.outputs.first { !it.usb }.id)
+                    manual.calibrate()
+                }
+                await("latency") { manual.uiState.value.latency != null }
+                main {
+                    // Leave enough time for Stop before the first even slot.
+                    val clock = runtime.time.clock
+                    val now = clock.source.read()
+                    val boundary = (now.unixMillis / 30000 + 1) * 30000
+                    clock.apply(net.vash.ft8cbdroid.core.time.TimeMeasurement("fixture", now.monotonicNanos,
+                        (boundary - 24000) * 1000000, 1.0, now))
+                    runtime.capture.assembleUtc(true)
+                    runtime.capture.decodeLive(true)
+                    runtime.capture.requestStart(true)
+                }
+                await("microphone service") { main { runtime.capture.uiState.value.phase == CapturePhase.CAPTURING &&
+                    runtime.session.uiState.value.phase == ReceivePhase.RUNNING } }
+                main { manual.startAutomatic(true) }
+                await("automatic session") { manual.uiState.value.autoSequence.nextTxUtcMillis != null }
+                val id = main { runtime.capture.uiState.value.receiveRun }
+                main { current.finish() }
+                await("destroyed activity") { main { current.isDestroyed } }
+                assertOne(id)
+                check(manual.uiState.value.autoSequence.active)
+                val notifications = context.getSystemService(NotificationManager::class.java)
+                fun stopAction() = notifications.activeNotifications.singleOrNull { it.id == ReceiveService.NOTIFICATION }
+                    ?.notification?.actions?.singleOrNull { it.title == "Stop TX" }
+                await("Stop TX action") { stopAction() != null }
+                requireNotNull(stopAction()).actionIntent.send()
+                await("TX stopped") { !manual.uiState.value.hasTxOperation }
+                assertOne(id)
+                current = launch(); activity = current
+                check(main { current.receiveRuntime.usb === usb && current.receiveRuntime.manual === manual })
+                check(manual.uiState.value.sent.isEmpty() && !manual.uiState.value.hasTxOperation)
+                main { manual.enableTx() }
+                await("manual TX armed") { manual.uiState.value.armed }
+                ready("armed", JSONObject().put("notification_stop_and_retained_owner", true))
+                await("host force-stop", 20000) { false }
             } else {
                 if (Build.VERSION.SDK_INT >= 33) instrumentation.uiAutomation.grantRuntimePermission(context.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
                 val mapping = runBlocking { UdpNtpClient(AndroidTimeSource).measure(main { requireNotNull(runtime.time.uiState.value.saved).host }) }

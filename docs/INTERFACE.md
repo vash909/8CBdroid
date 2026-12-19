@@ -51,12 +51,13 @@ system language. No connection or microphone session starts on launch.
   **Monitor** starts plain local audio without time sync. **Stop** stops RX and
   cancels/disarms manual output.
 - **Enable TX** followed by **Send one slot** sends one manually selected message
-  with measured time/calibration and active built-in FT8 RX. **Auto CQ** and
+  with measured time/calibration and matching local FT8 RX. **Auto CQ** and
   **Auto answer** explicitly start bounded operating sessions; see [AutoSeq](AUTOSEQ.md).
   CQ/reply/report/final templates, custom/free text, encoding consent,
-  Even/Odd, speaker selection, level, silent calibration and a two-second test
+  Even/Odd, output selection, level, silent calibration and a two-second test
   tone are below the main controls. See [manual operation](MANUAL_OPERATION.md).
-  Radio/VOX setup is manual; Sent is not a QSO log or radio TX confirmation.
+  On CAT profiles, read RX first. Holding a fresh local decode can key the radio.
+  Sent records completed audio and cannot confirm RF transmission.
 
 The message list scrolls independently. On short windows, including an open
 keyboard, the operating page scrolls so its controls remain reachable.

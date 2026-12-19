@@ -55,7 +55,7 @@ quality limit. The Wi-Fi request is best effort and subject to the platform's
 it cannot guarantee that an Internet server or route will meet that limit.
 
 **Explicit operating output also continues.** After starting local FT8 RX, select
-and calibrate the speaker, then explicitly enable one manual message or start
+and calibrate the matching output, then explicitly enable one manual message or start
 Auto CQ/answer. The same session retains output, timing, QSO tracking and log
 completion through navigation, Activity recreation, background and screen-off.
 Returning observes the same owner; it never arms an idle or restarted process.
@@ -73,7 +73,11 @@ exchange limits. The overall monotonic watchdog is 910 seconds, including prepar
 never reschedule late audio or bypass UTC, calibration or permission checks.
 Standalone calibration/test tone without RX and Message tools previews remain
 foreground-only. An explicit bench output cancels competing operating output
-before acquiring the shared audio coordinator. Manual USB audio or CAT TX stops when Operate leaves the foreground.
+before acquiring the shared audio coordinator.
+The same ownership applies to phone and USB audio with VOX or CAT.
+[CAT AutoSeq](AUTOSEQ.md) keeps the port across Activity changes. A detached
+device or failed preflight ends the sequence. If a cable disconnects or Android
+kills the process while keyed, check the radio immediately and stop TX there.
 
 The service uses Android's microphone type for local input and connected-device
 type for the network listener. Before authorizing continuous speaker output, the

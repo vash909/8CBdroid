@@ -67,7 +67,6 @@ import net.vash.ft8cbdroid.core.radio.canKey
 import net.vash.ft8cbdroid.core.radio.RadioChange
 import net.vash.ft8cbdroid.core.radio.RadioSnapshot
 import net.vash.ft8cbdroid.usb.UsbInventoryState
-import net.vash.ft8cbdroid.usb.UsbViewModel
 import net.vash.ft8cbdroid.lan.LanPanel
 import net.vash.ft8cbdroid.lan.LanUiState
 import net.vash.ft8cbdroid.lan.LanViewModel
@@ -128,7 +127,7 @@ class MainActivity : ComponentActivity() {
         val chat = ViewModelProvider(this, ChatViewModel.factory(stationViewModel.uiState,
             ChatPreferencesRepository(applicationContext.chatPreferences)))[ChatViewModel::class.java]
         lanViewModel = receiveRuntime.lan
-        val usbViewModel = ViewModelProvider(this, UsbViewModel.factory(applicationContext, receiveRuntime.profiles.uiState))[UsbViewModel::class.java]
+        val usbViewModel = receiveRuntime.usb
         val hamlibViewModel = ViewModelProvider(this)[HamlibViewModel::class.java]
         val hashViewModel = ViewModelProvider(this)[HashSessionViewModel::class.java]
         recordedSlotViewModel = ViewModelProvider(this, RecordedSlotViewModel.factory(contentResolver))[RecordedSlotViewModel::class.java]
@@ -213,10 +212,6 @@ class MainActivity : ComponentActivity() {
                         }, receiver.diagnostics::load)
                 },
                 receiveSession = receiveSession,
-                onLeaveOperate = {
-                    val tx = manualViewModel.uiState.value
-                    if (!tx.route.acoustic && tx.hasTxOperation) manualViewModel.stop("Left Operate. TX disabled.")
-                },
                 onStopSession = { receiveRuntime.stop() },
                 onStopTx = { manualViewModel.stop("TX stopped by operator. Restart explicitly.") },
                 logbook = logbook,

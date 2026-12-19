@@ -115,7 +115,11 @@ class WaveformPhoneChecks : Instrumentation() {
         if (scenario in setOf("diagnostics-smoke", "diagnostics-interrupt", "diagnostics-cold", "diagnostics-sustained", "diagnostics-lan")) {
             DiagnosticsPhoneChecks(this, previewRun, requireNotNull(scenario), radioInput).run(); return
         }
-        if (scenario == "receive-session" || scenario == "receive-cold") { ReceiveSessionPhoneChecks(this, previewRun, cold = scenario == "receive-cold").run(); return }
+        if (scenario in setOf("receive-session", "receive-cold", "continuous-routes")) {
+            ReceiveSessionPhoneChecks(this, previewRun, cold = scenario == "receive-cold",
+                routes = scenario == "continuous-routes").run()
+            return
+        }
         if (scenario in setOf("log-files", "log-files-cold", "log-files-cleanup")) {
             LogTransferPhoneChecks(this, previewRun, requireNotNull(scenario)).run(); return
         }

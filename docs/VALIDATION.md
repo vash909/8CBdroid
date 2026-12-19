@@ -71,7 +71,7 @@ and clean RX restart with the [USB bench controls](AUDIO_PREVIEW.md#usb-output).
 
 Single-slot CAT PTT uses virtual-clock tests, simulated serial responses
 and an Android speaker scenario covering Message tools and a manual slot with simulated RX ownership. Actual radio PTT and USB audio remain unqualified. The operating service owns
-explicitly started acoustic TX and AutoSeq across screens and background; see
+explicitly started local TX and AutoSeq across screens and background, see
 the continuous-session checks below and [PR #44](https://github.com/vash909/8CBdroid/pull/44)
 for finite device qualification. The local log records reviewed/operator contacts;
 neither a saved contact nor a completed waveform independently verifies RF.
@@ -708,3 +708,26 @@ a synthetic test nickname, making the test connection visible to the network
 and channel. Run only with permission. It sends no channel messages and
 disconnects after checking the join. These scenarios leave saved Station data intact.
 Live moderation, report delivery and public chat delivery require separate checks.
+
+## Continuous local routes
+
+Run the debug test APK with a saved station, a phone audio profile, microphone
+and notification permissions. Disconnect radios and use low media volume.
+Use a distinct run ID for each scenario and verify it in the cache report.
+
+```sh
+adb shell am instrument -w -e scenario usb-serial -e preview_run serial1 \
+  net.vash.ft8cbdroid.test/net.vash.ft8cbdroid.validation.WaveformPhoneChecks
+```
+
+Check `cache/usb-serial-report.json` for one complete automatic waveform,
+a fresh second preflight, Stop and uncertain release recovery. This uses
+real speaker playback with a local FT-710 protocol fixture and simulated RX.
+
+Run the same command with `continuous-routes` and a new ID. While it runs,
+read `adb shell run-as net.vash.ft8cbdroid cat cache/receive-ready.json`.
+Once the matching run reports `armed`, notification Stop and Activity
+recreation have passed with a real microphone. Within 20 seconds run
+`adb shell am force-stop net.vash.ft8cbdroid` to interrupt the test.
+Run `receive-cold` with another ID and check `cache/receive-cold-report.json`
+for no RX or TX restart. Physical USB, radio keying and RF remain unverified.

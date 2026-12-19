@@ -162,7 +162,7 @@ fun OperatePanel(station: StationSettingsUiState, source: OperatingSource, captu
                 manual.sent.map { entry -> ActivityMessage(utcTime.format(java.time.Instant.ofEpochMilli(entry.utcMillis)), entry.text,
                     "—", entry.frequencyHz.roundToInt(), "${entry.route.label} · RF unconfirmed · reference dial ${entry.referenceDialHz} Hz") },
                 { detail = it }, manualActions.selectPeer, filter, { filterName = it.name }, station.saved?.callsign.orEmpty(), workedCalls, workedAvailable,
-                manualActions.answerDecode, manual.route.acoustic && !manual.busy && !manual.autoSequence.active)
+                manualActions.answerDecode, !manual.busy && !manual.autoSequence.active)
             (if (source == OperatingSource.LOCAL) capture.error else lan.error ?: lan.connection.error)?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
@@ -195,7 +195,7 @@ fun OperatePanel(station: StationSettingsUiState, source: OperatingSource, captu
                 manual.queuedUtcMillis?.let { Text("Queued UTC: ${java.time.Instant.ofEpochMilli(it)}", style = MaterialTheme.typography.bodySmall) }
                 manual.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 manual.notice?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                if (manual.route.cat) Text("CAT PTT · ${manual.referenceDialHz} Hz · Send keys the radio",
+                if (manual.route.cat) Text("CAT PTT · ${manual.referenceDialHz} Hz · Send and AutoSeq key the radio",
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
                 Button(onClick = manualActions.send, enabled = manual.armed && !manual.busy, modifier = Modifier.fillMaxWidth()) { Text("Send one slot") }
                 TextButton(onClick = onMonitor, enabled = profileReady && !receiving && capture.canStart) { Text("Monitor") }
