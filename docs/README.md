@@ -1,70 +1,44 @@
-# Documentation index
+# 8CBdroid documentation
 
-Start with the [repository README](../README.md) for current capabilities and
-phone-audio setup. The app implements local FT8 RX/manual TX/AutoSeq, continuous
-sessions, a durable log with ADIF exchange/backups, and LAN monitoring
-with reviewed desktop contact import. [Validation](VALIDATION.md) records the exact scope of device evidence;
-[Single-slot CAT PTT](USB_CAT.md#one-slot-ptt) is experimental. [USB reception](MICROPHONE_CAPTURE.md#usb-reception)
-and [USB output](AUDIO_PREVIEW.md#usb-output) are experimental and hardware unverified. Desktop LAN TX remains unavailable.
+[Project and APK](../README.md) · [Setup guide](INTERFACE.md#setup-guide) · [Device results](VALIDATION.md) · [Developer setup](DEVELOPMENT.md)
 
-## Use and test the app
+## Operate
 
-| Guide | Purpose |
+| I want to… | Read |
 | --- | --- |
-| [Operating profiles](OPERATING_PROFILES.md) | Save radio/audio/LAN setups, restore disconnected configuration and handle validation/migration errors. |
-| [Chat moderation](CHAT_MODERATION.md) | Rules, local blocks, reporting by email and moderator workflow. |
-| [Interface and navigation](INTERFACE.md) | Operate, settings, source selection, manual acoustic TX controls and single-channel IRC chat. |
-| [CB countries and receive filters](CB_OPERATING_CONTEXT.md) | Pinned offline divisions, sender context, All/CQ/To-me display filters and unknown identities. |
-| [Local QSO log](LOGBOOK.md) | Durable completion reviews, saved/manual/imported contacts, edit/search, recovery and Worked filtering. |
-| [ADIF and log backups](ADIF.md) | Import/export/share, duplicate review, non-destructive restore and 11m consumer compatibility. |
-| [Continuous sessions](CONTINUOUS_RECEPTION.md) | RX/TX/AutoSeq ownership, notification Stop, permissions and lifecycle checks. |
-| [WSJT-CB LAN integration](WSJT_CB_INTEGRATION.md) | Configure the desktop endpoint, monitor decodes, request Replay and understand the UDP/lifecycle contract. |
-| [Offline CB message codec](CB_MESSAGE_CODEC.md) | Supported encodings, lossy previews and rejected input. |
-| [CB hash sessions](CB_HASH_SESSIONS.md) | Explicit receive simulation, staged learning, reset and collision ambiguity. |
-| [Acoustic AutoSeq](AUTOSEQ.md) | Explicit automatic CQ/answer, bounded retries, immediate RX recovery and periodic NTP refresh. |
-| [Manual acoustic operation](MANUAL_OPERATION.md) | Explicit CB peer/messages, one-slot speaker sends, receive recovery and limits. |
-| [Acoustic desktop interoperability](ACOUSTIC_INTEROP.md) | Reproducible numeric/slash exchanges, hash resets, degraded input and independent desktop decodes of physical phone audio. |
-| [One-shot UTC scheduling](UTC_AUDIO_SCHEDULING.md) | Measured output latency, even/odd slots and cancellation of stale work. |
-| [Coordinated phone audio](PHONE_AUDIO.md) | Exclusive microphone/speaker ownership, opt-in receive recovery and physical acoustic checks. |
-| [Speaker audio preview](AUDIO_PREVIEW.md) | Explicit generated-slot playback, level/ramps, Stop, focus and output lifetime. |
-| [Offline WAV generation](OFFLINE_WAVEFORM.md) | Generate/export a fixed FT8 slot with explicit frequency, level and loss consent. |
-| [Session diagnostics](SESSION_DIAGNOSTICS.md) | Optional bounded checkpoints, report export/deletion and sustained-operation checks. |
-| [Microphone capture](MICROPHONE_CAPTURE.md) | Select an input, inspect levels/processing, capture/resample and save recent audio. |
-| [UTC receive slots and time synchronization](UTC_RECEIVE_SLOTS.md) | Regional/custom NTP, offline GPS/GNSS time and complete microphone windows. |
-| [Spectrum and waterfall](SPECTRUM.md) | Local microphone visualization, bounded history, zoom/pan and display-only RX/TX cursors. |
-| [Live local reception](LIVE_RECEIVE.md) | Automatically decode complete microphone slots, distinguish local/LAN results and reset bounded receive sessions. |
-| [Recorded slots](RECORDED_SLOTS.md) | Import WAVs, supply UTC and interpret DT, estimated SNR and message/hash flags. |
-| [Hamlib CAT and Dummy API](HAMLIB.md) | Source pin, Android native build, model selection, supported snapshots and software tests. |
-| [USB serial and CAT scope](USB_CAT.md) | Request access and explicitly open a serial port with an applied profile. Hardware remains unverified. |
+| Set up a station and find the controls | [Interface](INTERFACE.md) · [Operating profiles](OPERATING_PROFILES.md) |
+| Receive signals from a radio | [Time synchronization](UTC_RECEIVE_SLOTS.md) · [Microphone and USB input](MICROPHONE_CAPTURE.md) · [Live decoding](LIVE_RECEIVE.md) |
+| Identify a station or adjust the display | [Countries and filters](CB_OPERATING_CONTEXT.md) · [Waterfall and cursors](SPECTRUM.md) · [Decoder profiles](DECODER_PROFILES.md) |
+| Reply to a CQ or call a station | [Manual operation](MANUAL_OPERATION.md) · [Suggested replies](QSO_ADVICE.md) · [AutoSeq](AUTOSEQ.md) |
+| Keep operating with the screen off or stop a session | [Background operation and Stop controls](CONTINUOUS_RECEPTION.md) |
+| Monitor WSJT-CB on the same network | [Desktop setup](WSJT_CB_INTEGRATION.md#desktop-setup-and-phone-test) · [Review desktop contacts](WSJT_CB_INTEGRATION.md#review-desktop-contacts) |
+| Save, edit or move contacts | [Logbook](LOGBOOK.md) · [ADIF and full backups](ADIF.md) |
+| Join the operator channel or report a message | [Chat controls](INTERFACE.md#chat) · [Rules and moderation](CHAT_MODERATION.md) |
 
-## Develop and verify
+## Connect equipment and troubleshoot
 
-| Guide | Purpose |
+- **Experimental USB** — Check [model support](HAMLIB.md) before configuring
+  [serial control and PTT](USB_CAT.md). Select [USB audio input](MICROPHONE_CAPTURE.md#usb-reception)
+  and [output](AUDIO_PREVIEW.md#usb-output) independently. Physical setups remain unverified.
+- **Test audio with the radio disconnected** — [Generate a WAV](OFFLINE_WAVEFORM.md),
+  [decode a recording](RECORDED_SLOTS.md), [preview playback](AUDIO_PREVIEW.md)
+  or [schedule a single slot](UTC_AUDIO_SCHEDULING.md). See [phone audio](PHONE_AUDIO.md)
+  for microphone recovery after playback.
+- **Investigate a problem** — [Session diagnostics](SESSION_DIAGNOSTICS.md)
+  describes the optional local report. [Bug reporting](DEVELOPMENT.md#reproduce-and-report-a-bug)
+  lists useful details and what to remove before sharing.
+
+## Build and verify
+
+| Topic | References |
 | --- | --- |
-| [Local QSO advice](QSO_ADVICE.md) | Qualified live peer messages, next-message advice, explicit application and desktop differences. |
-| [CB QSO progression model](CB_QSO_PROGRESSION.md) | Domain events, selected-peer context and protocol completion behind the advice layer. |
-| [Architecture](ARCHITECTURE.md) | Module boundaries, state ownership, persistence and Android I/O. |
-| [Development environment](DEVELOPMENT.md) | Tool versions, build/check commands, CI artifacts and device testing. |
-| [Decoder profiles and work bounds](DECODER_PROFILES.md) | Fast/Standard budgets, native cancellation, admission limits and finite device measurements. |
-| [FT8 channel engine](FT8_ENGINE.md) | Native dependency pin, ABI/contracts, search limits and reference checks. |
-| [Validation evidence](VALIDATION.md) | Tested revisions, corpus sizes, A51/S25 FE observations and remaining verification gaps. |
-| [WSJT-CB compatibility inventory](WSJT_CB_COMPATIBILITY.md) | Reference provenance, CB changes versus WSJT-X and deliberate Android differences. |
-| [Reference infrastructure](../reference/wsjtcb/README.md) | Fixture manifests, reproduction commands and source audits. |
-| [Payload/hash fixtures](../reference/wsjtcb/PACKING.md) | Original desktop packing/unpacking behavior and known edge cases. |
-| [QSO decision traces](../reference/wsjtcb/QSO.md) | Host-only parser/generation/AutoSeq adapters, separate from runtime automation. |
+| Android project | [Build, deploy and test](DEVELOPMENT.md) · [Architecture](ARCHITECTURE.md) · [FT8 engine](FT8_ENGINE.md) |
+| Evidence | [Device results and limitations](VALIDATION.md) · [Phone checks](DEVELOPMENT.md#phone-checks) · [Earlier measurements](VALIDATION_HISTORY.md) |
+| Protocol | [WSJT-CB compatibility](WSJT_CB_COMPATIBILITY.md) · [LAN messages](WSJT_CB_INTEGRATION.md) · [Acoustic interoperability](ACOUSTIC_INTEROP.md) |
+| CB messages | [Codec](CB_MESSAGE_CODEC.md) · [Callsign hash sessions](CB_HASH_SESSIONS.md) · [QSO progression](CB_QSO_PROGRESSION.md) |
+| Desktop reference | [Sources and fixtures](../reference/wsjtcb/README.md) · [Packing vectors](../reference/wsjtcb/PACKING.md) · [QSO traces](../reference/wsjtcb/QSO.md) |
+| Distribution | [License](../LICENSE) · [Third-party notices](../THIRD_PARTY_NOTICES.md) · [Commercial distribution](COMMERCIAL_DISTRIBUTION.md) |
 
-## Distribution and upkeep
-
-- [Project license](../LICENSE), [third-party notices](../THIRD_PARTY_NOTICES.md)
-  and [commercial distribution](COMMERCIAL_DISTRIBUTION.md) cover the current
-  dependency/source obligations. There is no release-signing or store-publishing
-  pipeline yet.
-- When behavior changes, update the README capability table and the relevant
-  feature guide. Record device/CI evidence in [validation](VALIDATION.md) with
-  the tested commit and the limits of the check.
-- Put reusable setup commands in [development](DEVELOPMENT.md) and feature
-  contracts in their dedicated guides. Preserve historical reference findings,
-  but label their scope so they do not describe the whole current app.
-- Never turn a planned test into a recorded pass, or a small offline corpus into
-  a claim of radio interoperability. Keep private backups, device identifiers
-  and personal recordings out of committed documentation.
+Keep operator instructions in the feature guides, build commands in the development
+guide and dated test outcomes in the validation record. Include the tested
+revision, device and limits when reporting results.

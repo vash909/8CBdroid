@@ -1,7 +1,8 @@
 # Third-party notices
 
 8CBdroid includes Kotlin CB message/hash algorithms, a source-built FT8 channel
-backend and a source-built Hamlib catalog/Dummy adapter. The complete
+backend and a source-built Hamlib adapter for model discovery,
+software checks and experimental status reads. The complete
 WSJT-CB desktop engine is not bundled.
 Original desktop sources are used separately for host reference tests.
 
@@ -34,8 +35,8 @@ Original desktop sources are used separately for host reference tests.
   follows the pinned `packjt77var.f90` / `fillhashvar.f90`, with explicit collision
   and capacity differences. See `docs/CB_MESSAGE_CODEC.md` and
   `docs/CB_HASH_SESSIONS.md` for provenance and limits.
-- Gradle Wrapper and Gradle: Apache-2.0. The wrapper scripts and JAR come
-  from Gradle 8.14.6 after the dependency update.
+- Gradle Wrapper and Gradle: Apache-2.0. The [wrapper configuration](gradle/wrapper/gradle-wrapper.properties)
+  selects Gradle 8.14.8. The wrapper JAR was updated with Gradle 8.14.6.
 - Kotlin and AndroidX / Jetpack Compose: Apache-2.0.
 - JUnit 4: EPL-1.0.
 - Qt 5 Core and Network: host reference-test dependencies only, supplied by the
@@ -44,7 +45,8 @@ Original desktop sources are used separately for host reference tests.
 - [usb-serial-for-android 3.11.0](https://github.com/mik3y/usb-serial-for-android/tree/3.11.0):
   MIT, copyright 2011–2013 Google Inc. and 2013 Mike Wakerly.
   [Full license](app/src/main/assets/licenses/usb-serial-for-android.txt) is packaged
-  in APK assets. Used for USB serial discovery; radio CAT remains pending.
+  in APK assets. The driver provides discovery and serial transport for
+  [experimental USB CAT](docs/USB_CAT.md).
 - JDK/SDK packages downloaded for development retain their respective
   licenses and are not included in the repository or APK.
 
@@ -87,7 +89,7 @@ outcomes; `scripts/wsjtcb_recordings.py` reproduces them. These are reference-te
 assets in the separate probe APK, excluded from the main app. No personal or
 radio recording is included. See [recorded-slot qualification](docs/RECORDED_SLOTS.md).
 
-## Hamlib radio catalog
+## Hamlib radio catalog and status reads
 
 - [Hamlib 4.7.2](https://github.com/Hamlib/Hamlib/tree/40f63488fe0bd751b147f48d62fd217bf53713a0),
   The Hamlib Group and listed contributors: library code is LGPL-2.1-or-later;

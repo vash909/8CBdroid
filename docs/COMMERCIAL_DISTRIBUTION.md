@@ -19,7 +19,7 @@ It cannot override third-party GPL rights in WSJT-X, WSJT-CB or other code.
 This document grants no proprietary exception to those components.
 
 The app already includes Kotlin ports of selected WSJT-CB message/hash routines
-and source-built ft8_lib/KISS FFT and Hamlib catalog/Dummy libraries. Original
+and source-built ft8_lib/KISS FFT and Hamlib libraries. Original
 desktop Fortran, Qt and Boost are host-test dependencies; the complete WSJT-CB
 desktop engine is not bundled. Hamlib source pins, local patches and license
 assets are documented in [the integration guide](HAMLIB.md). Keep [third-party notices](../THIRD_PARTY_NOTICES.md)

@@ -64,5 +64,5 @@ provider and mail client may retain drafts and sent messages.
 
 Before external testing, verify mailbox coverage, escalation and deletion with
 the actual moderators. Confirm that the reporting experience and ongoing
-moderation meet the [Google Play user-generated content policy](https://support.google.com/googleplay/android-developer/answer/9876937).
+moderation meet the [Google Play user-generated content policy](https://support.google.com/googleplay/android-developer/answer/9876937?hl=en).
 The controlled device checks do not verify mailbox delivery or staffing.

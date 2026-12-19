@@ -237,8 +237,8 @@ See [USB scope and verification](USB_CAT.md).
 Android `audio` module owns the recorder, effect handles, device callbacks and
 nonblocking IO worker. Compose receives only state/callbacks. `CaptureViewModel`
 owns permission handoff, explicit starts, cancellation/cleanup and frozen WAV
-exports. The unused combined `AudioEngine` skeleton still has no RX/TX backend;
-it is not the implemented microphone contract.
+exports. `AndroidAudioPreview` handles output through `ScheduledAudioPreview`.
+See [phone audio coordination](PHONE_AUDIO.md) for the handoff between the two.
 
 The JVM `CaptureResampler` preserves filter history/rational phase across chunks,
 and `CaptureBuffer` retains five seconds at 12 kHz. Metering happens before
