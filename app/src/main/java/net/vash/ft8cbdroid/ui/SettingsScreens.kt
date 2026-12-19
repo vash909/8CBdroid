@@ -17,6 +17,7 @@ import net.vash.ft8cbdroid.settings.*
 
 @Composable
 fun SettingsMenu(onOpen: (AppDestination) -> Unit) {
+    SettingsLink("Setup guide", "Station, reception, first reply and log review", { onOpen(AppDestination.GUIDE) })
     SettingsLink("Logbook", "Review, search and edit saved contacts", { onOpen(AppDestination.LOGBOOK) })
     Text("YOUR STATION", style = MaterialTheme.typography.labelSmall, color = RadioColors.muted)
     SettingsLink("Operating profiles", "Saved radio, audio and LAN setups", { onOpen(AppDestination.PROFILES) })

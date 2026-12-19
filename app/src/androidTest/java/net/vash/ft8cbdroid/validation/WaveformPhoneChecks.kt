@@ -110,6 +110,7 @@ class WaveformPhoneChecks : Instrumentation() {
         if (scenario == "desktop-log" || scenario == "desktop-log-cold") {
             DesktopLogPhoneChecks(this, previewRun, scenario == "desktop-log-cold").run(); return
         }
+        if (scenario == "setup-guide") { SetupGuidePhoneChecks(this, previewRun).run(); return }
         if (scenario == "operate-layout") { OperateLayoutPhoneChecks(this, previewRun).run(); return }
         if (scenario == "time-startup" || scenario == "gps-startup") { TimeStartupPhoneChecks(this, previewRun, scenario == "gps-startup").run(); return }
         if (scenario in setOf("diagnostics-smoke", "diagnostics-interrupt", "diagnostics-cold", "diagnostics-sustained", "diagnostics-lan")) {

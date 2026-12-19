@@ -19,6 +19,7 @@ object RadioColors {
     val line = Color(0xFF343A31)
     val gold = Color(0xFFC9B76C)
     val olive = Color(0xFFA2B292)
+    val error = Color(0xFFE6A295)
 }
 
 private val colors = darkColorScheme(
@@ -31,7 +32,7 @@ private val colors = darkColorScheme(
     surface = RadioColors.panel, onSurface = RadioColors.ink,
     surfaceVariant = Color(0xFF222720), onSurfaceVariant = RadioColors.muted,
     outline = RadioColors.line, outlineVariant = RadioColors.line,
-    error = Color(0xFFE6A295), onError = RadioColors.background,
+    error = RadioColors.error, onError = RadioColors.background,
     surfaceContainer = RadioColors.panel,
     surfaceContainerHigh = Color(0xFF222720),
 )

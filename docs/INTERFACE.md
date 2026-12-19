@@ -1,12 +1,31 @@
 # Interface and navigation
 
-8CBdroid opens on **Operate**. The bottom navigation has three destinations:
-Operate, Settings and Chat. App text remains English regardless of Android's
-system language. No connection or microphone session starts on launch.
+The bottom navigation has three destinations, **Operate**, **Settings** and
+**Chat**. App text stays in English. Opening the app can start time sync.
+Listening and transmission require explicit actions.
+
+## Setup guide
+
+With no valid saved station, the app opens **Setup guide**. Save the callsign
+and locator here or use **Go to Operate** to listen first. Saving stays on
+the guide for the remaining steps. A new launch with a saved station opens
+**Operate**. **Settings → Setup guide** reopens the guide at any time.
+
+- Choose **Phone / USB audio** or **WSJT-CB LAN** under **Choose audio or LAN**.
+  **Back to guide** returns to the checklist. Use profiles for persistent routes.
+- Local FT8 needs corrected UTC. Check automatic NTP/GPS status and any warning.
+  A failed refresh can leave the last correction usable. Measure output delay
+  with silence before replying. Recalibrate on a route change or after 20 minutes.
+- **Start RX** asks for notifications and, for local audio, the microphone.
+  After a denial use **Open Android app settings**, then retry. LAN reception
+  skips local timing, calibration and TX instructions.
+- **View received messages** opens Operate. Tap a recent CQ and choose **Use peer**
+  to review a reply without transmitting. Holding the decode starts Auto answer
+  and can transmit. Use **Review logbook** to check completed contacts before saving.
 
 ## Operate
 
-- The applied operating profile, station identity and reference dial appear at the top.
+- The applied profile, local route, time warnings, station identity and reference dial appear at the top.
   The saved local reference defaults to **27.265 MHz**; it is not a measured radio frequency. With LAN selected,
   the dial comes from desktop status and is explicitly read-only.
 - The compact local spectrum/waterfall uses the existing 2 Hz analyzer and
@@ -80,7 +99,8 @@ keyboard, the operating page scrolls so its controls remain reachable.
 
 Explicit microphone/LAN reception and explicitly started manual TX/AutoSeq
 continue through Settings, Chat, rotation, Activity destruction, background and
-screen-off. The notification and global controls show RX/TX/AutoSeq status:
+screen-off. The top bar identifies manual TX, AutoSeq or Message tools output.
+The session notification and global controls provide Stop actions.
 **Stop TX** cancels output/automation; **Stop session** ends RX and TX together;
 RX alone has **Stop RX**. Returning observes the same owner and never arms TX.
 See [continuous sessions](CONTINUOUS_RECEPTION.md).
