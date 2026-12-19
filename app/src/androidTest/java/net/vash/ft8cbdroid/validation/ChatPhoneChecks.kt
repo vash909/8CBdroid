@@ -61,21 +61,6 @@ class ChatPhoneChecks(private val test: Instrumentation, private val run: String
     }
     private fun shown(label: String) = await(label) { contains(PhoneNavigation.root(test), label) }
 
-    /** Trust a one-run local CA only inside this test client. No system or application trust changes. */
-    private fun loopbackClient(): ChatClient {
-        val (port, encoded) = requireNotNull(fixture).split(':', limit = 2)
-        val address = InetSocketAddress("127.0.0.1", port.toInt())
-        val ca = CertificateFactory.getInstance("X.509").generateCertificate(
-            android.util.Base64.decode(encoded, android.util.Base64.URL_SAFE).inputStream())
-        val store = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
-            load(null, null)
-            setCertificateEntry("fixture", ca)
-        }
-        val trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(store) }
-        val tls = SSLContext.getInstance("TLS").apply { init(null, trust.trustManagers, null) }
-        return TlsIrcClient({ address }, { tls.socketFactory })
-    }
-
     private fun recovery(chat: ChatViewModel, report: JSONObject) {
         shown("First session")
         main { chat.edit("Send once") }
@@ -197,7 +182,7 @@ class ChatPhoneChecks(private val test: Instrumentation, private val run: String
             }
             val client = when (scenario) {
                 "chat-live" -> AzzurraClient
-                "chat-recovery" -> loopbackClient()
+                "chat-recovery" -> loopbackClient(requireNotNull(fixture))
                 else -> scripted
             }
             val store = object : ChatPreferencesStore {
@@ -298,4 +283,19 @@ class ChatPhoneChecks(private val test: Instrumentation, private val run: String
         }
         test.finish(if (report.optString("result") == "PASS") Activity.RESULT_OK else Activity.RESULT_CANCELED, Bundle())
     }
+}
+
+/** Trust a one-run local CA only inside this test client. No system or application trust changes. */
+internal fun loopbackClient(fixture: String): ChatClient {
+    val (port, encoded) = fixture.split(':', limit = 2)
+    val address = InetSocketAddress("127.0.0.1", port.toInt())
+    val ca = CertificateFactory.getInstance("X.509").generateCertificate(
+        android.util.Base64.decode(encoded, android.util.Base64.URL_SAFE).inputStream())
+    val store = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
+        load(null, null)
+        setCertificateEntry("fixture", ca)
+    }
+    val trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(store) }
+    val tls = SSLContext.getInstance("TLS").apply { init(null, trust.trustManagers, null) }
+    return TlsIrcClient({ address }, { tls.socketFactory })
 }

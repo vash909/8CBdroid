@@ -9,7 +9,17 @@ import android.os.Build
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import net.vash.ft8cbdroid.chat.ChatPhase
+import net.vash.ft8cbdroid.chat.ChatViewModel
+import net.vash.ft8cbdroid.core.StationIdentity
+import net.vash.ft8cbdroid.core.chat.ChatPreferences
+import net.vash.ft8cbdroid.core.chat.ChatPreferencesStore
+import net.vash.ft8cbdroid.settings.StationSettingsUiState
 import net.vash.ft8cbdroid.MainActivity
 import net.vash.ft8cbdroid.audio.CapturePhase
 import net.vash.ft8cbdroid.core.diagnostics.*
@@ -20,7 +30,8 @@ import org.json.JSONObject
 import java.io.File
 
 /** Actual graph, storage, document provider, receiver and lifecycle; no synthetic resource measurements. */
-class DiagnosticsPhoneChecks(private val instrumentation: Instrumentation, private val run: String, private val scenario: String, private val radioInput: Boolean = false) {
+class DiagnosticsPhoneChecks(private val instrumentation: Instrumentation, private val run: String, private val scenario: String, private val radioInput: Boolean = false,
+    private val chatFixture: String? = null) {
     private val context get() = instrumentation.targetContext
     private val runtime get() = (context.applicationContext as EightCbApplication).receiver
     private fun <T> main(block: () -> T): T {
@@ -58,10 +69,29 @@ class DiagnosticsPhoneChecks(private val instrumentation: Instrumentation, priva
         File(context.cacheDir, "diagnostics-export.json").writeBytes(bytes)
         return json
     }
+    /** Use the real IRC transport with a synthetic station and in-memory consent only on loopback. */
+    private fun startChat(activity: MainActivity, fixture: String): ChatViewModel {
+        val station = MutableStateFlow(StationSettingsUiState(saved = StationIdentity("989XZ981", "JN45"), isLoading = false))
+        val store = object : ChatPreferencesStore {
+            override suspend fun read() = ChatPreferences(acceptedVersion = ChatPreferences.RULES_VERSION)
+            override suspend fun update(change: (ChatPreferences) -> ChatPreferences) = error("Unexpected preference write")
+        }
+        val client = loopbackClient(fixture)
+        val chat = main {
+            val factory = viewModelFactory { initializer { ChatViewModel(station, client, store) } }
+            ViewModelProvider(activity, factory)["rx-chat", ChatViewModel::class.java]
+        }
+        await("chat preferences") { chat.uiState.value.preferences?.accepted == true && chat.uiState.value.call != null }
+        main { repeat(3) { chat.connect() } }
+        await("loopback join") { chat.uiState.value.phase == ChatPhase.ONLINE && chat.uiState.value.messages.isNotEmpty() }
+        return chat
+    }
+
     fun run() {
         val result = Bundle(); val report = JSONObject().put("run", run).put("model", Build.MODEL).put("android", Build.VERSION.RELEASE)
         var code = Activity.RESULT_CANCELED; var activity: MainActivity? = null; var ownsReport = false
         var preserveCheckpoint = false
+        var chat: ChatViewModel? = null
         val originalLan = main { runtime.lan.uiState.value }; val originalSource = main { runtime.profiles.uiState.value.receiveLan }
         try {
             require(run.matches(Regex("[a-zA-Z0-9-]{1,64}")))
@@ -162,20 +192,31 @@ class DiagnosticsPhoneChecks(private val instrumentation: Instrumentation, priva
                     await("actual NTP measurement", 10000) { main { runtime.time.uiState.value.busy == null } }
                     check(main { runtime.time.uiState.value.canApply }) { main { runtime.time.uiState.value.error ?: "NTP measurement unavailable" } }
                     main { runtime.time.applyMeasurement() }
+                    chat = chatFixture?.let { startChat(requireNotNull(activity), it) }
                     PhoneNavigation.click(instrumentation, "Operate")
                     PhoneNavigation.click(instrumentation, "Start RX")
                     await("actual microphone RX") { main { runtime.capture.uiState.value.phase == CapturePhase.CAPTURING } }
+                    var lastChatUpdate = SystemClock.elapsedRealtime()
+                    var chatLines = 0
                     val started = SystemClock.elapsedRealtime(); val revisions = mutableSetOf<Long>(); val decodedSlots = mutableSetOf<Long>()
-                    marker("microphone", JSONObject().put("duration_seconds", 900))
+                    marker("microphone", JSONObject().put("duration_seconds", 1260))
                     PhoneNavigation.click(instrumentation, "Settings"); PhoneNavigation.click(instrumentation, "Chat")
                     shell("input keyevent KEYCODE_HOME")
-                    while (SystemClock.elapsedRealtime() - started < 900_000) {
+                    while (SystemClock.elapsedRealtime() - started < 1_260_000) {
                         main {
                             check(runtime.session.uiState.value.phase == ReceivePhase.RUNNING && runtime.session.uiState.value.error == null) {
                                 runtime.session.uiState.value.error ?: "Receive session stopped"
                             }
                             check(runtime.capture.uiState.value.error == null) { requireNotNull(runtime.capture.uiState.value.error) }
                             check(!runtime.manual.uiState.value.hasTxOperation)
+                            chat?.uiState?.value?.let { state ->
+                                check(state.phase == ChatPhase.ONLINE) { "Chat disconnected during RX" }
+                                if (state.messages.size != chatLines) {
+                                    chatLines = state.messages.size
+                                    lastChatUpdate = SystemClock.elapsedRealtime()
+                                }
+                                check(SystemClock.elapsedRealtime() - lastChatUpdate < 30_000) { "Chat stalled during RX" }
+                            }
                             revisions.add(runtime.time.clock.revision)
                             runtime.capture.uiState.value.live.rows.forEach { row ->
                                 if ((row.decode.message as? UnpackResult.Decoded)?.message?.text != null)
@@ -187,9 +228,25 @@ class DiagnosticsPhoneChecks(private val instrumentation: Instrumentation, priva
                             check(!context.getSystemService(android.os.PowerManager::class.java).isInteractive)
                             report.put("screen_off", true)
                         }
+                        if (SystemClock.elapsedRealtime() - started >= 900_000 && !report.has("first_15_minutes")) {
+                            val snapshot = requireNotNull(vm.uiState.value.report)
+                            report.put("first_15_minutes", JSONObject()
+                                .put("sample_elapsed_ms", snapshot.elapsedMillis)
+                                .put("complete", snapshot.events[ReceiveDiagnosticEvent.WINDOW_COMPLETE] ?: 0)
+                                .put("discarded", snapshot.events[ReceiveDiagnosticEvent.WINDOW_DISCARDED] ?: 0)
+                                .put("processed", snapshot.decodeCount).put("decoded_ft8_slots", decodedSlots.size))
+                        }
                         SystemClock.sleep(1000)
                     }
                     check(revisions.size >= 3) { "Two real periodic time updates were not observed" }
+                    chat?.let { session ->
+                        val lines = session.uiState.value.messages
+                        check(lines.size >= 120 && lines.map { it.text } == lines.indices.map { "Fixture $it" })
+                        main { session.disconnect() }
+                        check(session.uiState.value.phase == ChatPhase.OFFLINE)
+                        check(main { runtime.session.uiState.value.phase == ReceivePhase.RUNNING })
+                        report.put("ordered_chat_messages", lines.size)
+                    }
                     check(decodedSlots.size >= if (radioInput) 1 else 8) { "Insufficient actual FT8 decodes for the selected sustained input" }
                     val notification = context.getSystemService(NotificationManager::class.java).activeNotifications.single { it.id == ReceiveService.NOTIFICATION }.notification
                     requireNotNull(notification.actions).single { it.title.toString() == "Stop RX" }.actionIntent.send()
@@ -197,9 +254,18 @@ class DiagnosticsPhoneChecks(private val instrumentation: Instrumentation, priva
                     main { vm.stop() }
                     await("final checkpoint") { main { !vm.uiState.value.active && !vm.uiState.value.busy } }
                     val data = exportCheck()
-                    check(data.getJSONArray("samples").length() >= 30)
-                    check(data.getJSONObject("events").getLong("DECODE_COMPLETE") >= 45)
+                    check(data.getJSONArray("samples").length() >= 42)
+                    check(data.getJSONObject("events").getLong("DECODE_COMPLETE") >= 75)
                     check(data.getJSONObject("events").optLong("INPUT_FAILED") == 0L)
+                    val events = data.getJSONObject("events")
+                    check(events.optLong("DECODE_FAILED") == 0L && events.optLong("WINDOW_UNPROCESSED") == 0L)
+                    if (chat != null) {
+                        val document = data.toString()
+                        check(listOf("989XZ981", "Fixture ", "#xzgroup").none { document.contains(it) })
+                        check((0 until data.getJSONArray("samples").length()).none {
+                            data.getJSONArray("samples").getJSONObject(it).getBoolean("txActive")
+                        })
+                    }
                     report.put("duration_millis", SystemClock.elapsedRealtime() - started).put("decoded_ft8_slots", decodedSlots.size).put("radio_input", radioInput)
                         .put("time_revisions", revisions.size).put("actual_microphone_screen_off_and_notification_stop", true)
                     shell("input keyevent KEYCODE_WAKEUP")
@@ -214,6 +280,7 @@ class DiagnosticsPhoneChecks(private val instrumentation: Instrumentation, priva
                 val file = File(context.noBackupFilesDir, "session-diagnostics.json")
                 if (file.exists()) File(context.cacheDir, "diagnostics-failed-checkpoint.json").writeBytes(file.readBytes())
             }
+            chat?.let { session -> main { session.disconnect() } }
             if (!preserveCheckpoint) {
                 if (ownsReport) { main { runtime.diagnostics.delete() }; await("bench report cleanup") { main { !runtime.diagnostics.uiState.value.busy } } }
                 main { runtime.stop() }

@@ -114,7 +114,7 @@ class WaveformPhoneChecks : Instrumentation() {
         if (scenario == "operate-layout") { OperateLayoutPhoneChecks(this, previewRun).run(); return }
         if (scenario == "time-startup" || scenario == "gps-startup") { TimeStartupPhoneChecks(this, previewRun, scenario == "gps-startup").run(); return }
         if (scenario in setOf("diagnostics-smoke", "diagnostics-interrupt", "diagnostics-cold", "diagnostics-sustained", "diagnostics-lan")) {
-            DiagnosticsPhoneChecks(this, previewRun, requireNotNull(scenario), radioInput).run(); return
+            DiagnosticsPhoneChecks(this, previewRun, requireNotNull(scenario), radioInput, chatFixture).run(); return
         }
         if (scenario in setOf("receive-session", "receive-cold", "continuous-routes")) {
             ReceiveSessionPhoneChecks(this, previewRun, cold = scenario == "receive-cold",
