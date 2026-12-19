@@ -18,6 +18,7 @@ import time
 import uuid
 import wave
 
+from acoustic_timing import SEARCH_RADIUS_MS, check_onset
 import wsjtcb_channel as channel
 import wsjtcb_packing as packing
 import wsjtcb_pcm as pcm_reference
@@ -79,13 +80,15 @@ def analyze(output, report, encoder, packer, decoder, jt9):
             frequency = slot['frequency_hz']; base = round(frequency/6.25)
             rotation = np.exp(-2j*np.pi*(frequency-base*6.25)*np.arange(1920)/12000)
             ranks = []
-            for shift in range(-1800, 1801, 12):
+            radius = SEARCH_RADIUS_MS * 12  # 12 samples per ms after resampling
+            for shift in range(-radius, radius + 1, 12):
                 indices = offset+9600+shift+np.arange(79)[:, None]*1920+np.arange(1920)[None, :]
                 assert indices.min() >= 0 and indices.max() < len(pcm)
                 powers = abs(np.fft.fft(pcm[indices]*rotation, axis=1))[:, base:base+8]**2
                 score = np.mean(powers[syncidx, sync]/np.maximum(powers[syncidx].sum(axis=1), 1e-20))
                 ranks.append((float(score), shift))
-            score, shift = max(ranks); assert abs(shift) < 1800
+            score, shift = max(ranks)
+            assert abs(shift) < radius, "Peak at acoustic search boundary"
             actual = offset+shift
             assert actual+180000 <= len(pcm)
             first = (actual+9600)*4
@@ -94,7 +97,7 @@ def analyze(output, report, encoder, packer, decoder, jt9):
             error = (onset-target-500_000_000)/1e6
             nearby = [r['end_utc_ns']-r['end_frame']*1e9/48000 for r in rows if abs(r['end_frame']-first) < 48000]
             spread = (max(nearby)-min(nearby))/1e6
-            assert abs(error) <= 150 and spread < 30, (error, spread)
+            check_onset(error, spread)
             peak = float(max(abs(raw[(actual+9600)*4:(actual+161280)*4])))
             assert peak < .99, 'Physical microphone clipped'
             normalized = pcm[actual:actual+180000]

@@ -638,7 +638,7 @@ host analysis stopped because the selected Python lacked NumPy. Reanalysis used
 the existing NumPy/SciPy environment and the unmodified saved microphone WAV.
 All three phone outputs passed full desktop candidate search and original
 packing/LDPC/CRC checks. Measured onset errors were −74.6 to −60.1 ms, within
-the existing 150 ms bound, with no clipping. The initial host did not persist
+the then-current 150 ms bound, with no clipping. The initial host did not persist
 per-play launch timestamps before its analysis failure; the phone output UTC
 and original capture timestamps remain in the retained evidence.
 
