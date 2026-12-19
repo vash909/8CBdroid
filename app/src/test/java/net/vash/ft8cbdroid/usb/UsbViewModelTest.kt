@@ -10,6 +10,8 @@ import kotlinx.coroutines.test.*
 import net.vash.ft8cbdroid.core.*
 import net.vash.ft8cbdroid.core.profile.*
 import net.vash.ft8cbdroid.core.radio.*
+import net.vash.ft8cbdroid.core.audio.*
+import net.vash.ft8cbdroid.core.time.*
 import net.vash.ft8cbdroid.profile.ProfilesUiState
 import org.junit.*
 import org.junit.Assert.*
@@ -150,6 +152,48 @@ class UsbViewModelTest {
         assertTrue(vm.serial.value.notice!!.contains("unverified"))
         assertEquals(1, changes)
         assertEquals(1, closes)
+    }
+
+    @Test fun automaticBindingRechecksEverySlotAndCannotSurviveCompetingReadsOrReopen() = runTest {
+        val selected = HamlibModelRef(1049, "test", "FT-710")
+        val item = RadioModel(1049, "Yaesu", "FT-710", "test", 1, 4800, 38400, true, true, true, true)
+        profiles.value = profiles.value.copy(applied = profile.copy(radio = selected),
+            catalog = RadioCatalogSnapshot("test", listOf(item)))
+        var sends = 0
+        val controller = object : RadioController by radio {
+            override suspend fun readStatus(model: HamlibModelRef) = RadioSnapshot(27265000, "USB", false)
+            override fun scheduledPtt(model: HamlibModelRef, before: RadioSnapshot, phase: (PttPhase) -> Unit) =
+                ScheduledPtt { _, _, play ->
+                    check(model == selected && before == RadioSnapshot(27265000, "USB", false))
+                    sends++
+                    phase(PttPhase.ACTIVE); play(); phase(PttPhase.IDLE)
+                }
+        }
+        val vm = UsbViewModel(inventory, controller, profiles)
+        val time = ClockReading(1000000000, 1800000000000)
+        val clock = ReceiveClock(TimeSource { time })
+        clock.apply(TimeMeasurement("fixture", time.monotonicNanos, time.unixMillis * 1000000, 1.0, time))
+        val plan = planSlot(clock, OutputLatency(1, 0, 0, 0, time.monotonicNanos), 1, SlotPeriod.EVEN)
+        attach(grant); vm.open(endpoint)
+        assertNull(vm.automaticPtt(27265000))
+        vm.readStatus()
+        assertNull(vm.automaticPtt(27045000))
+        val auto = requireNotNull(vm.automaticPtt(27265000))
+        val competing = requireNotNull(vm.manualPtt(27265000))
+        repeat(2) {
+            assertTrue(auto.current())
+            auto.slot.play(plan, clock) { assertFalse(auto.current()) }
+            assertNull(vm.manualPtt(27265000))
+        }
+        assertTrue(runCatching { competing.play(plan, clock) {} }.isFailure)
+        vm.readStatus()
+        assertFalse(auto.current())
+        val old = requireNotNull(vm.automaticPtt(27265000))
+        attach(); attach(grant); vm.open(endpoint); vm.readStatus()
+        assertFalse(old.current())
+        assertTrue(runCatching { old.slot.play(plan, clock) {} }.isFailure)
+        assertEquals(2, sends)
+        vm.closePort()
     }
 
     private class FakeInventory : UsbInventory {

@@ -32,20 +32,20 @@ fun ManualOperatingPanel(state: ManualOperatingState, actions: ManualActions) {
         if (state.route.acoustic) {
             Text("Phone audio operation", style = MaterialTheme.typography.titleMedium)
             Text("Phone speaker → radio microphone / VOX. Set the radio dial and mode manually. Audio output does not confirm radio TX or a completed QSO.", style = MaterialTheme.typography.bodySmall)
-            Text("AutoSeq: ${state.autoSequence.reason} · sent ${state.autoSequence.transmissions}")
-            Text("Hold a received local station row to select its sender and start Auto answer. A short tap only opens details.", style = MaterialTheme.typography.bodySmall)
-            if (state.autoSequence.active) OutlinedButton(onClick = actions.stopAutomatic) { Text("Stop AutoSeq") }
-            else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { actions.startAutomatic(true) }, enabled = state.canArm) { Text("Auto CQ") }
-                OutlinedButton(onClick = { actions.startAutomatic(false) }, enabled = state.canArm && state.peer.isNotEmpty()) { Text("Auto answer") }
-            }
-            Text("Auto CQ tries up to 20 calls. Once a peer is selected, AutoSeq allows three sends per message, two minutes without progress and four minutes per exchange. Edits or Stop cancel it; it never restarts itself.", style = MaterialTheme.typography.bodySmall)
         } else {
             Text(state.route.label, style = MaterialTheme.typography.titleMedium)
-            Text("Experimental · manual only. Keep the app visible. Stop and verify RX on the radio if interrupted.", style = MaterialTheme.typography.bodySmall)
-            if (state.route.cat) Text("Before each slot, open USB / CAT and read RX at ${state.referenceDialHz} Hz in USB mode. Send one slot will key the radio.")
+            Text("Experimental · hardware unverified. TX continues in the background. Keep the radio within reach and verify RX after Stop.", style = MaterialTheme.typography.bodySmall)
+            if (state.route.cat) Text("Before each manual slot or AutoSeq run, open USB / CAT and read RX at ${state.referenceDialHz} Hz in USB mode. AutoSeq can key the radio repeatedly. Use Stop TX in the notification to cancel.")
             else Text("Set the radio dial, mode and VOX manually. Audio playback does not confirm RF output.")
         }
+        Text("AutoSeq: ${state.autoSequence.reason} · sent ${state.autoSequence.transmissions}")
+        Text("Hold a received local station row to select its sender and start Auto answer. A short tap only opens details.", style = MaterialTheme.typography.bodySmall)
+        if (state.autoSequence.active) OutlinedButton(onClick = actions.stopAutomatic) { Text("Stop AutoSeq") }
+        else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { actions.startAutomatic(true) }, enabled = state.canArm) { Text("Auto CQ") }
+            OutlinedButton(onClick = { actions.startAutomatic(false) }, enabled = state.canArm && state.peer.isNotEmpty()) { Text("Auto answer") }
+        }
+        Text("Auto CQ tries up to 20 calls. Once a peer is selected, AutoSeq allows three sends per message, two minutes without progress and four minutes per exchange. Edits or Stop cancel it; it never restarts itself.", style = MaterialTheme.typography.bodySmall)
         state.qso?.let { qso ->
             Text("QSO: ${qso.phase.name.lowercase().replace('_', ' ')} · ${qso.peer ?: "No peer"}")
             state.suggestion?.let { suggestion ->

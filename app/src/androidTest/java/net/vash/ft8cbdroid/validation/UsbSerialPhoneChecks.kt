@@ -30,6 +30,8 @@ import net.vash.ft8cbdroid.message.CatSlotButton
 import net.vash.ft8cbdroid.message.WaveformViewModel
 import net.vash.ft8cbdroid.message.WaveformExporter
 import net.vash.ft8cbdroid.audio.AndroidAudioPreview
+import net.vash.ft8cbdroid.audio.CapturePhase
+import net.vash.ft8cbdroid.audio.CaptureUiState
 import net.vash.ft8cbdroid.dsp.NativeFt8Engine
 import net.vash.ft8cbdroid.hamlib.NativeRadioReader
 import net.vash.ft8cbdroid.radio.HamlibViewModel
@@ -79,7 +81,7 @@ class UsbSerialPhoneChecks(private val test: Instrumentation, private val run: S
             click("USB / CAT")
             click("Find USB devices")
             lateinit var actual: UsbViewModel
-            test.runOnMainSync { actual = ViewModelProvider(current)[UsbViewModel::class.java] }
+            test.runOnMainSync { actual = current.receiveRuntime.usb }
             await("Android inventory") { actual.uiState.value.scanned }
             check(actual.uiState.value.error == null && actual.serial.value.phase == PortPhase.CLOSED)
             report.put("android_inventory", true)
@@ -268,11 +270,19 @@ class UsbSerialPhoneChecks(private val test: Instrumentation, private val run: S
                             return { receiving = true; true }
                         }
                     })
+                    val rx = MutableStateFlow(CaptureUiState(
+                        inputs = listOf(AudioInput(1, "Phone", AudioInputKind.PHONE)), selectedId = 1,
+                        phase = CapturePhase.CAPTURING, decodeLive = true, earlyWindows = true, receiveRun = 1))
                     lateinit var manual: ManualOperatingViewModel
                     test.runOnMainSync {
                         val factory = viewModelFactory { initializer {
                             ManualOperatingViewModel(NativeFt8Engine(), AndroidAudioPreview(context, allowUsb = true),
-                                coordinator, clock, { receiving })
+                                coordinator, clock, { receiving }, reception = rx,
+                                prepareAutomaticReceive = {
+                                    rx.value = rx.value.copy(receiveTimeRevision = clock.revision,
+                                        receiveStartedUtcMillis = clock.snapshot().at(clock.source.read().monotonicNanos) / 1_000_000)
+                                    kotlinx.coroutines.yield()
+                                }, automaticPtt = model::automaticPtt)
                         } }
                         manual = ViewModelProvider(current, factory)["manual-cat", ManualOperatingViewModel::class.java]
                         manual.context(StationIdentity("1AT106", "JN45"), true, profile.referenceFrequencyHz, 1,
@@ -294,12 +304,35 @@ class UsbSerialPhoneChecks(private val test: Instrumentation, private val run: S
                     report.put("manual_cat_frames", result.sent.single().frames)
                     click("Read radio status")
                     status()
-                    await("read for Stop") { model.serial.value.snapshot != null }
-                    key()
-                    test.runOnMainSync { waveform.stopPreview() }
+                    await("read for AutoSeq") { model.serial.value.snapshot != null }
+                    test.runOnMainSync { syncFixture(); manual.startAutomatic(true) }
+                    fun expectAutomaticKey() {
+                        peer.soTimeout = 36000
+                        status()
+                        answer("TX1;", "")
+                        answer("TX;", "TX1;")
+                        await("automatic PTT active") { model.ptt.value == PttPhase.ACTIVE }
+                    }
+                    expectAutomaticKey()
+                    answer("TX0;", "")
+                    answer("TX;", "TX0;")
+                    await("automatic recovery") {
+                        !manual.uiState.value.busy && manual.uiState.value.autoSequence.cqTransmissions == 1
+                    }
+                    val first = manual.uiState.value
+                    check(first.sent.first().frames >= 161280 && receiving && first.autoSequence.active)
+                    report.put("automatic_cat_frames", first.sent.first().frames)
+                    val next = requireNotNull(first.autoSequence.nextTxUtcMillis)
+                    rx.value = rx.value.copy(receiveRun = 2, receiveStartedUtcMillis = next - 16000,
+                        live = LiveReceiveState(lastSlotUtcMillis = next - 15000))
+                    expectAutomaticKey()
+                    test.runOnMainSync { manual.stop() }
                     answer("TX0;", "")
                     answer("TX;", "TX1;")
                     await("unconfirmed release") { model.ptt.value == PttPhase.UNCERTAIN && model.serial.value.phase == PortPhase.CLOSED }
+                    await("automatic Stop") { !manual.uiState.value.hasTxOperation }
+                    check(manual.uiState.value.sent.size == 2)
+                    report.put("automatic_second_preflight_stop", true)
                     check(peer.getInputStream().read() == -1)
                 }
                 click(open)

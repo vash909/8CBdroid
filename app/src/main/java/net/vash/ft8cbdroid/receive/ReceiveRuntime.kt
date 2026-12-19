@@ -29,6 +29,7 @@ import net.vash.ft8cbdroid.operate.*
 import net.vash.ft8cbdroid.settings.*
 import net.vash.ft8cbdroid.ui.audioOffset
 import net.vash.ft8cbdroid.time.TimeViewModel
+import net.vash.ft8cbdroid.usb.UsbViewModel
 
 class EightCbApplication : Application() {
     val receiver by lazy { ReceiveRuntime(this) }
@@ -55,6 +56,9 @@ class ReceiveRuntime(private val app: Application) : ViewModelStoreOwner {
         LogTransferViewModel(SqliteQsoLogRepository.get(app), AndroidLogDocuments(app),
             { station.uiState.value.saved?.callsign }, logbook::reload)
     } })[LogTransferViewModel::class.java] }
+    val usb: UsbViewModel by lazy {
+        ViewModelProvider(this, UsbViewModel.factory(app, profiles.uiState))[UsbViewModel::class.java]
+    }
     val manual: ManualOperatingViewModel by lazy { ViewModelProvider(this, viewModelFactory { initializer {
         ManualOperatingViewModel(NativeFt8Engine(), AndroidAudioPreview(app, allowUsb = true), audioCoordinator, time.clock,
             receiveReady = {
@@ -71,7 +75,7 @@ class ReceiveRuntime(private val app: Application) : ViewModelStoreOwner {
                 check(capture.uiState.value.phase == CapturePhase.IDLE && audioCoordinator.phase.value == PhoneAudioPhase.OUTPUT)
                 check(manual.uiState.value.queuedUtcMillis == null)
                 time.applyPendingAtBoundary(audioPaused = true)
-            }, authorizeOutput = ::authorizeOperation)
+            }, automaticPtt = { usb.automaticPtt(it) }, authorizeOutput = ::authorizeOperation)
     } })[ManualOperatingViewModel::class.java] }
     private fun diagnosticObservation(): DiagnosticObservation {
         val owner = session.uiState.value; val mic = capture.uiState.value
@@ -227,7 +231,7 @@ class ReceiveRuntime(private val app: Application) : ViewModelStoreOwner {
     fun foreground(active: Boolean) {
         visibility.value = active
         time.foreground(active || session.uiState.value.active)
-        if (!active && (!manual.uiState.value.route.acoustic || !operating.authorized(session.uiState.value)) && manual.uiState.value.phase != ManualPhase.TIME_SYNC)
+        if (!active && !operating.authorized(session.uiState.value) && manual.uiState.value.phase != ManualPhase.TIME_SYNC)
             manual.stop("Foreground-only output stopped. Start RX and enable TX explicitly to continue across screens.")
     }
     @Suppress("DEPRECATION") // Check our own app-op on every supported API, including pre-29 phones.

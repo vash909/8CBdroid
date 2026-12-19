@@ -118,16 +118,24 @@ class CaptureViewModel(private val capture: MicrophoneCapture, private val write
     /** Explicit AutoSeq startup restarts a fresh timestamped receiver; no previous partial is reused. */
     suspend fun prepareAutomaticReceive(permissionGranted: Boolean) {
         require(permissionGranted) { "Allow microphone access and start live RX before AutoSeq." }
-        require(state.value.inputs.any { it.id == state.value.selectedId && it.kind == AudioInputKind.PHONE })
+        val input = state.value.inputs.firstOrNull { it.id == state.value.selectedId }
+        require(input != null && (input.kind == AudioInputKind.PHONE ||
+            (input.kind == AudioInputKind.USB && state.value.metrics?.route?.input == input))) {
+            "Confirm the selected live input before AutoSeq."
+        }
         if (!state.value.earlyWindows || state.value.phase != CapturePhase.CAPTURING) {
             val previous = job
             stop("Preparing early receive windows for AutoSeq.", clear = true); previous?.join()
             uiState.first { it.phase == CapturePhase.IDLE }
+            check(state.value.selectedId == input.id && input in state.value.inputs) { "Input changed during AutoSeq startup." }
             state.value = state.value.copy(earlyWindows = true, assembleUtc = true, decodeLive = true)
             requestStart(true, early = true)
         }
         withTimeout(5000) { uiState.first { it.phase == CapturePhase.CAPTURING || it.error != null } }
         require(state.value.phase == CapturePhase.CAPTURING && state.value.error == null) { state.value.error ?: "Could not start live RX." }
+        check(state.value.selectedId == input.id && (input.kind != AudioInputKind.USB || state.value.metrics?.route?.input == input)) {
+            "AutoSeq input was not confirmed."
+        }
     }
     /** Wait for the coordinator's existing recovery; never start a stopped receiver here. */
     suspend fun awaitAutomaticRecovery() {

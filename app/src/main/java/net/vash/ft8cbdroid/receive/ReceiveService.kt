@@ -117,7 +117,7 @@ class ReceiveService : Service() {
         val tx = runtime.manual.uiState.value
         val operating = tx.hasTxOperation
         val builder = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_receive)
-            .setContentTitle(if (source == ReceiveSource.MICROPHONE) "Phone audio session" else source.label)
+            .setContentTitle(if (operating) tx.route.label else source.label)
             .setContentText(operatingSummary(tx, runtime.session.uiState.value))
             .setContentIntent(open).setDeleteIntent(stop).setOngoing(true).setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_SERVICE).setVisibility(Notification.VISIBILITY_PUBLIC)

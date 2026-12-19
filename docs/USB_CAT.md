@@ -23,7 +23,7 @@ Check the wiring before opening, especially where a line can activate PTT.
    the session. A profile change, permission loss detected on refresh, unplug
    or destruction of the owner ends it. Recheck access and select a port
    explicitly after reconnecting. Android may still remember a permission.
-   The app never sends data automatically or reconnects on its own.
+   Opening the port alone sends no commands. Reconnection is manual.
 
 The ten-second open timeout cancels the request. An in-progress blocking
 driver call must return before cleanup can finish. Late handles are closed.
@@ -65,7 +65,12 @@ release. Keep the radio within reach and check its own TX indication.
 
 For [manual sends in Operate](MANUAL_OPERATION.md), the applied USB CAT
 profile binds each arm to a matching RX snapshot on the reference dial.
-Both speaker and USB output are supported. The following steps cover the
+For [AutoSeq](AUTOSEQ.md), read RX once before starting. Each automatic
+slot gets a fresh preflight on that same port and profile. Only a confirmed
+release permits another slot. A competing read or change invalidates the
+sequence. Use the notification to stop TX even after leaving Operate.
+
+Both speaker and USB output are supported in Operate. The steps below cover the
 separate speaker-only Message tools action.
 
 1. Open the applied model and read RX on 27265000 or 27045000 Hz in USB.
@@ -74,7 +79,7 @@ separate speaker-only Message tools action.
    with a synchronized clock, generated message, phone speaker and measured latency.
 3. Choose **Queue with CAT PTT…**, review the model and dial and confirm
    **Transmit one slot**. Stay on the page. Ordinary preview, calibration,
-   **Queue one UTC slot**, VOX profiles and AutoSeq never send PTT commands.
+   **Queue one UTC slot**, and VOX profiles never send PTT commands.
 4. Use **Stop TX** to cancel. A change to the session, leaving the page or
    a playback error also cancels. No slot repeats. Read status before another attempt.
 5. If RX is unconfirmed, stop transmission at the radio immediately. Check

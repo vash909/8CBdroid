@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.*
 import net.vash.ft8cbdroid.core.*
 import net.vash.ft8cbdroid.core.audio.*
 import net.vash.ft8cbdroid.core.radio.ScheduledPtt
+import net.vash.ft8cbdroid.usb.AutomaticPtt
 import net.vash.ft8cbdroid.core.profile.OperatingProfile
 import net.vash.ft8cbdroid.core.profile.ProfileAudioRoute
 import net.vash.ft8cbdroid.core.message.*
@@ -70,7 +71,7 @@ data class ManualOperatingState(
     val canArm get() = !busy && validation == null
 }
 
-/** Session-owned manual output and explicitly started, bounded acoustic AutoSeq. Nothing armed is restored. */
+/** Session-owned manual output and explicitly started, bounded AutoSeq. Nothing armed is restored. */
 class ManualOperatingViewModel(
     private val engine: Ft8Engine, private val player: ScheduledAudioPreview,
     private val coordinator: PhoneAudioCoordinator, private val clock: ReceiveClock,
@@ -82,6 +83,7 @@ class ManualOperatingViewModel(
     private val applyPendingTime: () -> Boolean = { false },
     private val awaitAutomaticRecovery: suspend () -> Unit = {},
     private val completedQso: (QsoCompletion) -> Unit = {},
+    private val automaticPtt: (Long) -> AutomaticPtt? = { null },
     private val authorizeOutput: (ManualPhase) -> Unit = {},
 ) : ViewModel() {
     private val state = MutableStateFlow(ManualOperatingState())
@@ -120,14 +122,18 @@ class ManualOperatingViewModel(
     fun startAutomatic(calling: Boolean) = startAutomatic(calling, null)
     private fun startAutomatic(calling: Boolean, responseUtcMillis: Long?) {
         if (state.value.busy || state.value.autoSequence.active) return
+        val cat = if (state.value.route.cat) automaticPtt(state.value.referenceDialHz) else null
         try {
-            require(state.value.route.acoustic) { "AutoSeq requires phone audio with VOX." }
+            require(!state.value.route.cat || cat != null) {
+                "Open USB / CAT and read RX on the profile dial in USB mode before starting AutoSeq."
+            }
             require(state.value.canArm) { state.value.validation.orEmpty() }
             readyClock(); require(receiveReady()) { "Start live RX before AutoSeq." }
             authorizeOutput(ManualPhase.GENERATING)
             require(calling || CbCallsign.isValid(state.value.peer)) { "Select a decoded peer before answering." }
         } catch (error: Exception) { state.value = state.value.copy(error = error.message); return }
         val selected = state.value.peer
+        guard?.cancel(); guard = null; armedPtt = null
         autoPolicy = null
         val generation = ++autoGeneration
         state.value = state.value.copy(autoSequence = CbAutoSequenceState(active = true, calling = calling, period = state.value.period, reason = "Preparing AutoSeq"), armed = false, error = null)
@@ -149,6 +155,7 @@ class ManualOperatingViewModel(
                     while (isActive && policy.state.active) {
                         readyClock()
                         if (!state.value.busy) {
+                            require(cat == null || cat.current()) { "CAT session changed. Read RX and start AutoSeq again." }
                             if (lastInput?.phase == CapturePhase.STARTING && policy.state.transmissions > 0) {
                                 val boot = clock.source.read().monotonicNanos
                                 if (recoveringSince == null) recoveringSince = boot
@@ -173,7 +180,7 @@ class ManualOperatingViewModel(
                                 } else applySuggestion(requireNotNull(advisor?.suggestion))
                                 state.value = state.value.copy(armed = true)
                                 autoAction = action
-                                sendInternal(action.utcMillis)
+                                sendInternal(action.utcMillis, cat?.slot)
                             }
                         }
                         delay(20)
@@ -307,14 +314,14 @@ class ManualOperatingViewModel(
     }
     /** A long press is an explicit Auto answer start, not a passive selection or restored intent. */
     fun answerDecode(row: LiveDecodeRow): Boolean {
-        if (!state.value.route.acoustic || state.value.busy || state.value.autoSequence.active) return false
+        if (state.value.busy || state.value.autoSequence.active) return false
         try {
             val input = requireNotNull(lastInput) { "Start live local RX before answering." }
             val mapping = clock.snapshot()
             require(state.value.available && receiveReady() && input.phase == CapturePhase.CAPTURING &&
                 input.decodeLive && !input.outputBusy && input.receiveRun > 0 && input.receiveTimeRevision == mapping.revision &&
-                input.inputs.any { it.id == input.selectedId && it.kind == AudioInputKind.PHONE }) {
-                "Start live FT8 RX on the built-in microphone before answering."
+                input.inputs.any { it.id == input.selectedId && it.kind == state.value.route.input }) {
+                "Start live FT8 RX on the selected input before answering."
             }
             require(row in input.live.rows) { "This message is no longer in the active receiver. Select a fresh decode." }
             val slot = row.decode.slotStartUtc.toEpochMilli()
@@ -425,13 +432,13 @@ class ManualOperatingViewModel(
         }
     }
     fun send() { stopAutomatic("Manual send selected. AutoSeq off."); sendInternal() }
-    private fun sendInternal(automaticUtc: Long? = null) {
+    private fun sendInternal(automaticUtc: Long? = null, automaticSlot: ScheduledPtt? = null) {
         val value = state.value
         if (!value.armed || value.busy) return
         try { require(value.validation == null) { value.validation.orEmpty() }; readyClock(); require(receiveReady()) { "Start RX before sending." } }
         catch (error: Exception) { stop(error.message ?: "TX interlock changed."); return }
-        val ptt = armedPtt
-        if (value.route.cat != (ptt != null) || (automaticUtc != null && !value.route.acoustic)) {
+        val ptt = if (automaticUtc == null) armedPtt else automaticSlot
+        if (value.route.cat != (ptt != null)) {
             stop("Operating route changed. Enable TX again.")
             return
         }
@@ -529,10 +536,16 @@ class ManualOperatingViewModel(
             }
         }
         job = next
-        next.invokeOnCompletion { viewModelScope.launch(Dispatchers.Main.immediate) {
-            if (job === next) { advisor?.cancelPending(); publishQso(); job = null; state.value = state.value.copy(busy = false, phase = ManualPhase.IDLE, queuedUtcMillis = null, queuedTimeRevision = null, armed = false) }
-        } }
+        next.invokeOnCompletion { viewModelScope.launch(Dispatchers.Main.immediate) { finishOutput(next) } }
         next.start()
+    }
+    private fun finishOutput(finished: Job) {
+        if (job !== finished) return
+        advisor?.cancelPending()
+        publishQso()
+        job = null
+        state.value = state.value.copy(busy = false, phase = ManualPhase.IDLE,
+            queuedUtcMillis = null, queuedTimeRevision = null, armed = false)
     }
     fun stop(reason: String = "TX stopped. Start RX explicitly if needed.") {
         stopAutomatic(reason)
@@ -550,10 +563,13 @@ class ManualOperatingViewModel(
     }
     suspend fun stopAndJoin(reason: String = "Receive session stopped. TX disabled.") {
         val automatic = autoJob
-        stop(reason); automatic?.join(); job?.join()
+        val output = job
+        stop(reason)
+        automatic?.join()
+        output?.let { it.join(); finishOutput(it) }
     }
     suspend fun stopForProfile() {
-        stop("Profile changed. TX disabled."); job?.join()
+        stopAndJoin("Profile changed. TX disabled.")
         state.value = state.value.copy(outputId = null, latency = null, available = false)
     }
     override fun onCleared() { autoJob?.cancel(); job?.cancel(); guard?.cancel(); player.close() }

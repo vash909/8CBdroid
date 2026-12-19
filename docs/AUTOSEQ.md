@@ -1,11 +1,19 @@
-# Acoustic AutoSeq
+# Local FT8 AutoSeq
 
-Auto CQ and Auto answer execute the qualified CB QSO decisions through the phone
-microphone and speaker. They require an applied Phone input/output profile,
-saved station, valid NTP/GPS time, selected/calibrated speaker and active local
-FT8 RX. LAN and imported recordings never drive this execution.
+Auto CQ and Auto answer use the applied local phone or USB audio profile.
+Save your station, synchronize via NTP or GPS, select the matching input,
+calibrate the output and start live FT8 RX. LAN and recordings cannot drive TX.
+With VOX, set up keying on the radio.
 
-On Operate, select and calibrate the speaker, start RX, then explicitly press
+For [experimental CAT](USB_CAT.md#one-slot-ptt), open the selected port and
+read RX on the profile dial in upper sideband before starting. **Auto CQ**,
+**Auto answer** and holding a fresh decode can all key the radio. Every slot
+rechecks the radio and requires a confirmed return to RX. A competing status
+read, a port change or a failed check ends the sequence. Reconnecting never
+rearms TX. Read RX again and start explicitly. Physical USB is unverified.
+Keep the radio within reach and stop TX there if release is uncertain.
+
+On Operate, press
 **Auto CQ**. It calls on the chosen period and follows the first qualified
 addressed reply. To answer, select a complete decoded sender with **Use peer**,
 review offset/period, then press **Auto answer**. Advice alone never starts
@@ -15,7 +23,7 @@ Alternatively, hold a received local station row to select its sender, estimated
 report, audio frequency and opposite UTC period and start **Auto answer** in one
 explicit gesture. No additional Enable TX or Auto answer press is required.
 A short tap continues to open details; **Use peer** alone continues to select
-without transmitting. All normal speaker, time, profile and live-RX interlocks
+without transmitting. All normal output, time, profile and live-RX interlocks
 still apply, and a failure is shown on Operate.
 
 The hold accepts only a complete, CRC-valid, unambiguous sender in the active
@@ -63,7 +71,7 @@ waveform, and omits only the final verified zero padding. Sent and playback
 reports record **161280 actual played frames**, not a claimed 15-second output.
 Manual one-shot output still plays all 180000 frames. Audio remains exclusive:
 the same coordinator releases output, waits the unchanged 500 ms echo guard,
-then reopens the microphone with the existing timestamp-settling checks.
+then reopens the selected input with the existing timestamp-settling checks.
 
 The early RX result supplies the next message before the following boundary.
 The outgoing plan fixes that UTC boundary and requires preparation time before
