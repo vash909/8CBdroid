@@ -1,8 +1,9 @@
 # Development environment
 
-Use this guide for reusable setup, check and deployment commands. Feature
-behavior is documented in the [index](README.md); revision-specific test outcomes
-are in [validation](VALIDATION.md). Commands below run from the repository root.
+[Build](#build-and-check) · [Install](#deploy-and-test-on-a-phone) · [Phone checks](#phone-checks) · [Report a bug](#reproduce-and-report-a-bug)
+
+Run shell commands from the repository root. See the [operator guides](README.md)
+for feature behavior and [validation](VALIDATION.md) for measured outcomes.
 
 ## Linux x86_64 setup
 
@@ -66,7 +67,8 @@ source scripts/env.sh
 timeout 600 bash scripts/check.sh
 ```
 
-The check runs `:core:test`, `:protocol:wsjtcb:test`, `:protocol:ntp:test`, app JVM tests, app/audio/DSP/Hamlib/probe
+The check runs `:core:test`, `:protocol:wsjtcb:test`, `:protocol:ntp:test`,
+`:protocol:irc:test`, app JVM tests, app/audio/DSP/Hamlib/probe
 lint, the app/probe debug APK builds and the Android device-check APK. It uses `--no-daemon`. JVM tests read committed
 reference data and need no host Fortran/Qt compiler; building the JNI dependency
 does need the selected Android NDK/CMake.
@@ -76,14 +78,14 @@ does need the selected Android NDK/CMake.
 | Main app | `app/build/outputs/apk/debug/app-debug.apk` |
 | Development instrumentation probes | `engineprobe/build/outputs/apk/debug/engineprobe-debug.apk` |
 | App device checks | `app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk` |
-| JVM test reports | `core/build/reports/tests/`, `protocol/wsjtcb/build/reports/tests/`, `protocol/ntp/build/reports/tests/`, `app/build/reports/tests/` |
+| JVM test reports | `core/build/reports/tests/`, `protocol/wsjtcb/build/reports/tests/`, `protocol/ntp/build/reports/tests/`, `protocol/irc/build/reports/tests/`, `app/build/reports/tests/` |
 | Lint reports | Each Android module's `build/reports/lint-results-debug.*` |
 
 Use `--no-daemon` for additional Gradle commands. The Linux examples use
 `timeout` to bound long-running commands; adjust deadlines to the build host.
-Documentation-only changes need document/link/command review rather than
-rebuilding or redeploying the unchanged application. The GitHub workflow also
-runs for main pushes.
+Check relative links, filenames, screenshots and command examples when
+editing documentation. See [CI artifacts](#ci-artifacts-and-release-boundary)
+for the checks that run on GitHub.
 
 ## Desktop reference and native checks
 
@@ -185,6 +187,8 @@ restore the original settings after tests.
 
 | Area | Review steps |
 | --- | --- |
+| Onboarding and layout | Check [first launch](VALIDATION.md#setup-guide), [dense rows and large text](INTERFACE.md#verify-the-operating-layout) and [upgrade behavior](VALIDATION.md#regression-checks-before-distribution). |
+| Chat | Run the [local TLS checks](VALIDATION.md#chat-checks) before testing [chat during RX](SESSION_DIAGNOSTICS.md#concurrent-chat-and-reception). |
 | Station | Save a valid call/locator, wait for confirmation, rotate and force-stop/reopen; verify restoration. Invalid drafts such as `1AT` or `SS99` must not save. Unsaved edits must not replace the saved identity. |
 | LAN | Follow [desktop setup](WSJT_CB_INTEGRATION.md#desktop-setup-and-phone-test); test Replay/Clear, navigation/background, notification Stop, peer loss and port reuse. |
 | Operating sessions | Follow [manual](MANUAL_OPERATION.md), [AutoSeq](AUTOSEQ.md) and [continuous-session checks](CONTINUOUS_RECEPTION.md); use actual acoustic audio for output/timing changes. |
@@ -198,7 +202,7 @@ restore the original settings after tests.
 The LAN simulator is `python3 scripts/wsjtcb_lan_probe.py --host PHONE_WIFI_IPV4`;
 it does not replace a real WSJT-CB desktop test. Test the app with a non-English
 phone locale: app text remains English, while Android system dialogs may use
-the system language. No current test establishes VOX, USB audio, PTT or RF support.
+the system language. Physical VOX keying, USB audio, PTT and RF behavior remain unverified.
 
 ## Reproduce and report a bug
 

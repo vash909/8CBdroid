@@ -3,13 +3,13 @@
 Operate can decode complete microphone UTC slots automatically. Local
 results are labeled **Local microphone** and kept apart from LAN messages and
 recorded-file results. An explicit receive foreground service owns this session; [AutoSeq](AUTOSEQ.md) has a separate explicit
-execution owner. Radio dial/mode/VOX are operator-configured; CAT/PTT feedback
-is unavailable. The separate [speaker preview](AUDIO_PREVIEW.md) and [UTC scheduling](UTC_AUDIO_SCHEDULING.md) stop reception before playing. Current device evidence is in [validation](VALIDATION.md).
+execution owner. With phone audio and VOX, set the dial and mode on the radio.
+[Experimental CAT profiles](USB_CAT.md) have separate status checks. The separate [speaker preview](AUDIO_PREVIEW.md) and [UTC scheduling](UTC_AUDIO_SCHEDULING.md) stop reception before playing. Current device evidence is in [validation](VALIDATION.md).
 
 ## Use
 
-1. In **Settings → Station**, save your station identity when known and apply a valid NTP/GPS
-   measurement. An unknown station is allowed for reception, but cannot resolve
+1. Save your identity in **Settings → Station** when known. Check automatic
+   NTP/GPS synchronization under **Settings → Time synchronization**. An unknown station is allowed for reception, but cannot resolve
    hashes referring to your identity. No manual or system-clock fallback exists.
 2. In **Settings → Audio & source**, select local audio, the input and the
    **Standard** (default) or **Fast** decoder profile. The detailed

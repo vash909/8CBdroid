@@ -35,7 +35,7 @@ supports 10 bits for reference compatibility. Other message subtypes remain
 unsupported. Recorded-slot decoding supplies CRC/LDPC-qualified frames before
 using its isolated session. The Messages simulator is a separate inspection
 path; accepting a 77-bit container alone does not establish signal integrity.
-Future live RX must preserve that boundary.
+[Live reception](LIVE_RECEIVE.md) uses a separate session for each receiver run.
 
 ## Desktop reference and deliberate differences
 

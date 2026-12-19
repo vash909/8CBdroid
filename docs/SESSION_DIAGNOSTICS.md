@@ -33,7 +33,10 @@ work and should be compared over similar intervals and workloads.
 A complete audio window is not necessarily a decoded message. Empty windows can
 decode successfully. Failed decode attempts and incomplete windows are separate;
 pending windows discarded due to overload **or cancellation** share an explicitly
-named counter. Decode time uses backend-reported successful decode durations.
+named counter. A decode cancelled after it starts can leave a complete window
+without a result or pending-drop event. Compare both totals when reviewing
+[session results](VALIDATION.md#concurrent-chat-and-reception).
+Decode time uses backend-reported successful decode durations.
 Counters aggregate across RX runs, including time-refresh recovery. LAN rows are
 sampled retained history size, capped by the existing LAN history; they are not a
 total packet/message count and do not measure local DSP latency.
@@ -127,7 +130,7 @@ with a test identity in memory. An ADB reverse tunnel connects only to a local
 fixture. The public channel receives nothing. Repeated Connect must open one
 socket. The test checks ordered messages and PING/PONG traffic every ten seconds
 during background and screen-off microphone RX. Disconnect must leave RX active.
-Any stalled chat, input failure, decoder error, unprocessed slot, unexpected TX
+Any stalled chat, input failure, decoder error, recorded pending drop, unexpected TX
 or chat content in the exported diagnostics fails the run.
 
 For a matched comparison, use the first 31 samples of each 30-second series.

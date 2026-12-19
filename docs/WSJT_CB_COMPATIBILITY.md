@@ -9,8 +9,8 @@ reference-only changes did not implement app runtime behavior. Subsequent
 R04–R08 work added the separate offline channel, CB codec/hash, WAV generation
 and recorded-file paths. The app now also implements live microphone reception,
 manual/acoustic AutoSeq, CB country context and log/ADIF exchange; see
-[current validation](VALIDATION.md). Physical CAT/PTT, qualified USB audio and
-desktop LAN TX remain unavailable.
+[current validation](VALIDATION.md). [USB audio and CAT/PTT](USB_CAT.md) are experimental and
+await physical testing. Desktop LAN TX is unavailable.
 The inventory is based on inspected code, not only release notes. Every listed
 source file is pinned with a checksum in
 [`sources.json`](../reference/wsjtcb/sources.json) and the host packing sources in

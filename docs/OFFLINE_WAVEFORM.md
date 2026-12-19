@@ -66,7 +66,7 @@ must fail. Native encode/decode round trips supplement the independent check.
 This is a clean-channel qualification with supplied synchronization, **not** the
 full desktop candidate search, weak-signal demodulator, acceptance filters or
 RF interoperability. Actual phone exports have also passed the separate full
-WSJT-CB GUI file-import check described in [validation](VALIDATION.md#r07-closure-checks-pr-26).
+WSJT-CB GUI file-import check described in [validation](VALIDATION_HISTORY.md#r07-closure-checks-pr-26).
 No noisy sensitivity or desktop decoder parity is claimed. [Recorded reception](RECORDED_SLOTS.md) now covers a small fixed noisy corpus;
 finite decoder cost and sustained-session measurements are recorded separately
 in [validation](VALIDATION.md); broader decoder quality parity is unqualified.
@@ -83,7 +83,7 @@ app device-check APKs. The phone probe
 additionally generates 12 message waveforms across the three frequency/level
 pairs and saves `files/r07-generated.wav` in its private test package. That file
 can be copied via `adb exec-out run-as` and checked with `wsjtcb_pcm.py --wave`,
-supplying its expected payload, frequency and level. [Validation](VALIDATION.md#r07-export-evidence)
+supplying its expected payload, frequency and level. [Validation](VALIDATION_HISTORY.md#r07-export-evidence)
 records the tested R07 commit/CI run, A51 checks and exact exported-file hash.
 Generation/export, invalid settings, consent/reset, invalidation on edits and
 reopening passed. R07 closure adds generation/export rotation, picker cancellation,

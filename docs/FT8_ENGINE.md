@@ -121,7 +121,7 @@ timeout 180 python3 scripts/wsjtcb_recordings.py .tooling/native-host
 These adapter checks do not run the full WSJT-CB desktop search/plausibility
 filters or establish decoder parity. The separate full desktop GUI check passed
 actual phone-exported CQ and both directed hash orientations; see
-[R07 closure evidence](VALIDATION.md#r07-closure-checks-pr-26).
+[R07 closure evidence](VALIDATION_HISTORY.md#r07-closure-checks-pr-26).
 
 ## Phone probe and evidence
 
@@ -156,5 +156,5 @@ The original R04 gate passed on the A51 / Android 13 / ARM64 on 2026-11-05 using
 probe SHA-256 `46c3d9603cee4fb4ad1cb9ef6f441912377ee58d279591913954b71b89a426ce`:
 four WAV decodes at 151/147/180/172 ms, encode 37 ms, PSS 45,135 KiB and native
 allocation 7,705,296 bytes. Those historical observations predate R08 metadata
-changes. [Validation](VALIDATION.md#samsung-a51-result-r08) records the
-latest merged revision, current probe/UI checks and outstanding qualification.
+changes. Compare the [R08 results](VALIDATION_HISTORY.md#samsung-a51-result-r08)
+with [current device checks and limits](VALIDATION.md).

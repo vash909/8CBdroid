@@ -2,7 +2,8 @@
 
 The bottom navigation has three destinations, **Operate**, **Settings** and
 **Chat**. App text stays in English. Opening the app can start time sync.
-Listening and transmission require explicit actions.
+Listening and transmission require explicit actions. The
+[screen examples](../README.md) show a test station and simulated LAN traffic.
 
 ## Setup guide
 
