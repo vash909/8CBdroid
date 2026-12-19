@@ -99,7 +99,8 @@ python3 scripts/session_diagnostics_checks.py --mode lan --output /private/new-l
 Select a device through `ANDROID_SERIAL` if more than one is connected. Sustained
 reference playback needs the existing desktop reference compiler environment,
 physical PC speakers near the phone, audible levels and synchronized host UTC.
-Each acoustic session is 21 minutes with a finite 1,410-second host deadline and
+The phone waits for automatic startup synchronization before opening chat or
+starting RX. Each acoustic session is 21 minutes with a finite 1,410-second host deadline and
 LAN runs for 90 seconds. The host supervises the process and prints progress without
 continuous device polling. Use `--radio` with `--mode sustained` for field reception;
 at least one actual FT8 slot must decode, compared with eight for known reference

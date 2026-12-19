@@ -28,7 +28,10 @@ def local_chat(adb):
     stopped = threading.Event()
 
     def serve(listener, tls):
-        listener.settimeout(45)
+        # The phone may need to wait for GPS before it opens the chat socket.
+        while not select.select([listener], [], [], 1)[0]:
+            if stopped.is_set():
+                return
         raw, _ = listener.accept()
         raw.settimeout(15)
         with raw, tls.wrap_socket(raw, server_side=True) as peer, peer.makefile('rb') as stream:
@@ -174,10 +177,11 @@ def main():
                         desktop.sendto(lan.status(2, instance), destination)
                         desktop.sendto(lan.decode(2, instance, (1000, -12, .2, 1000, 'CQ 26AT101', False, False), True), destination)
                     time.sleep(.03 if next_slot and 0 < next_slot-time.time() < .8 else .2)
+                # Surface device setup failures before waiting for a chat connection.
+                text = log_path.read_text()
+                assert process.returncode == 0 and 'diagnostics_result=PASS' in text and 'INSTRUMENTATION_CODE: -1' in text, text
             report = read('diagnostics-phone-report.json')
             (output/(scenario+'-report.json')).write_text(json.dumps(report, indent=2))
-            text = log_path.read_text()
-            assert process.returncode == 0 and 'diagnostics_result=PASS' in text and 'INSTRUMENTATION_CODE: -1' in text, text
             assert report.get('run') == run and report.get('result') == 'PASS', report
             if args.chat:
                 assert report.get('ordered_chat_messages', 0) >= 120

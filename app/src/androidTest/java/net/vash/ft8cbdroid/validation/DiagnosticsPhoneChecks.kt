@@ -188,10 +188,11 @@ class DiagnosticsPhoneChecks(private val instrumentation: Instrumentation, priva
                     await("Phone profile") { main { runtime.profiles.uiState.value.ready && runtime.capture.uiState.value.canStart } }
                     if (Build.VERSION.SDK_INT >= 33) instrumentation.uiAutomation.grantRuntimePermission(context.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
                     instrumentation.uiAutomation.grantRuntimePermission(context.packageName, android.Manifest.permission.RECORD_AUDIO)
-                    main { runtime.time.measureNtp() }
-                    await("actual NTP measurement", 10000) { main { runtime.time.uiState.value.busy == null } }
-                    check(main { runtime.time.uiState.value.canApply }) { main { runtime.time.uiState.value.error ?: "NTP measurement unavailable" } }
-                    main { runtime.time.applyMeasurement() }
+                    // Startup already requests time. A second request would hit the NTP rate limit.
+                    await("automatic startup synchronization", 110_000) {
+                        main { runCatching { runtime.time.clock.snapshot() }.isSuccess }
+                    }
+                    report.put("automatic_startup_time", true)
                     chat = chatFixture?.let { startChat(requireNotNull(activity), it) }
                     PhoneNavigation.click(instrumentation, "Operate")
                     PhoneNavigation.click(instrumentation, "Start RX")
