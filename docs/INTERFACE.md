@@ -84,6 +84,11 @@ keyboard, the operating page scrolls so its controls remain reachable.
 
 ## Settings
 
+**Donate via PayPal** opens [the project's PayPal page](https://paypal.me/vash909)
+in an external app or browser. You choose the amount there. The link contains no
+station or logbook data. If Android cannot open it, you can copy the link from
+Settings. Donations are optional and have no effect on radio controls or features.
+
 | Page | Contents |
 | --- | --- |
 | Operating profiles | Named radio/audio/LAN setups, save/apply, validation, discard/delete and disconnected startup. See [profiles](OPERATING_PROFILES.md). |

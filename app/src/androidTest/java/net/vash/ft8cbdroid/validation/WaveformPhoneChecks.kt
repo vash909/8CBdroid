@@ -3,6 +3,7 @@ package net.vash.ft8cbdroid.validation
 import android.app.Activity
 import android.app.Instrumentation
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Rect
 import android.net.Uri
@@ -101,7 +102,53 @@ class WaveformPhoneChecks : Instrumentation() {
         check(requireNotNull(button(text)).performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "Cannot click: $text" }
     }
     override fun onCreate(arguments: Bundle?) { super.onCreate(arguments); chatFixture = arguments?.getString("chat_fixture"); radioInput = arguments?.getString("radio_input") == "true"; scenario = arguments?.getString("scenario"); previewRun = arguments?.getString("preview_run") ?: ""; ntpHost = arguments?.getString("ntp_host") ?: "time.cloudflare.com"; ntpPort = arguments?.getString("ntp_port")?.toInt() ?: 123; start() }
+    /** Block all external views so this check never sends a request to PayPal. */
+    private fun checkDonationLink() {
+        val attempts = java.util.concurrent.CopyOnWriteArrayList<Intent>()
+        val monitor = object : ActivityMonitor() {
+            override fun onStartActivity(intent: Intent): ActivityResult? {
+                if (intent.action != Intent.ACTION_VIEW) return null
+                attempts.add(intent)
+                when (attempts.size) {
+                    1 -> throw ActivityNotFoundException()
+                    2 -> throw SecurityException()
+                }
+                return ActivityResult(Activity.RESULT_CANCELED, null)
+            }
+        }
+        val url = "https://paypal.me/vash909"
+        val label = "Donate via PayPal"
+        fun fallbackVisible() = findNode(root()) { it.text?.contains(url) == true } != null
+        addMonitor(monitor)
+        var activity: Activity? = null
+        val result = runCatching {
+            activity = startActivitySync(Intent(targetContext, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            await("startup", 12000) { node("Operate") != null }
+            check(attempts.isEmpty() && node(label) == null)
+            // The first-run guide already has the Settings tab selected.
+            if (node("Setup guide") != null) PhoneNavigation.click(this, "Operate")
+            PhoneNavigation.click(this, "Settings")
+            await("donation button") { node(label) != null }
+            check(attempts.isEmpty())
+            repeat(3) { index ->
+                PhoneNavigation.click(this, label)
+                await("external link and fallback") {
+                    attempts.size == index + 1 && fallbackVisible() == (index < 2)
+                }
+                val intent = attempts[index]
+                check(intent.dataString == url && intent.extras == null && intent.clipData == null)
+            }
+        }
+        removeMonitor(monitor)
+        runOnMainSync { activity?.finish() }
+        finish(if (result.isSuccess) Activity.RESULT_OK else Activity.RESULT_CANCELED, Bundle().apply {
+            putString("donation", result.exceptionOrNull()?.stackTraceToString() ?: "PASS")
+        })
+    }
+
     override fun onStart() {
+        if (scenario == "donation") { checkDonationLink(); return }
         if (scenario == "usb-output") { UsbOutputPhoneChecks(this, previewRun).run(); return }
         if (scenario == "usb-serial") { UsbSerialPhoneChecks(this, previewRun).run(); return }
         if (scenario in setOf("chat-ui", "chat-live", "chat-recovery")) {

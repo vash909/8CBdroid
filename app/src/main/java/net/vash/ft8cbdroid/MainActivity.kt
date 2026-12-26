@@ -564,7 +564,8 @@ fun EightCbApp(
                         if (destination != AppDestination.SETTINGS && destination != AppDestination.GUIDE)
                             TextButton(onClick = { navigate(if (returnToGuide) AppDestination.GUIDE else AppDestination.SETTINGS) },
                                 contentPadding = PaddingValues(0.dp)) { Text(if (returnToGuide) "← Back to guide" else "← All settings") }
-                        Text(destination.title, style = MaterialTheme.typography.headlineLarge)
+                        if (destination != AppDestination.SETTINGS)
+                            Text(destination.title, style = MaterialTheme.typography.headlineLarge)
                         when (destination) {
                             AppDestination.SETTINGS -> SettingsMenu(::navigate)
                             AppDestination.GUIDE -> SetupGuide(station,

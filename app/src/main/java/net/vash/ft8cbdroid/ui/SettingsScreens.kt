@@ -1,22 +1,67 @@
 package net.vash.ft8cbdroid.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import net.vash.ft8cbdroid.audio.CaptureUiState
 import net.vash.ft8cbdroid.core.CbCallsign
 import net.vash.ft8cbdroid.core.MaidenheadLocator
 import net.vash.ft8cbdroid.core.Ft8DecodeProfile
 import net.vash.ft8cbdroid.settings.*
 
+private const val DONATION_URL = "https://paypal.me/vash909"
+
+@Composable
+private fun SettingsHeader() {
+    val context = LocalContext.current
+    val failed = remember { mutableStateOf(false) }
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(AppDestination.SETTINGS.title, Modifier.align(Alignment.CenterVertically).padding(end = 12.dp),
+            style = MaterialTheme.typography.headlineLarge)
+        OutlinedButton(
+            onClick = {
+                failed.value = try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, DONATION_URL.toUri()))
+                    false
+                } catch (_: ActivityNotFoundException) {
+                    true
+                } catch (_: SecurityException) {
+                    true
+                }
+            },
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            border = BorderStroke(1.dp, RadioColors.line),
+        ) {
+            Text("♡", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.width(6.dp))
+            Text("Donate via PayPal")
+        }
+    }
+    if (failed.value) SelectionContainer {
+        Text("Could not open PayPal. Copy the link below into a browser.\n$DONATION_URL",
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
 @Composable
 fun SettingsMenu(onOpen: (AppDestination) -> Unit) {
+    SettingsHeader()
     SettingsLink("Setup guide", "Station, reception, first reply and log review", { onOpen(AppDestination.GUIDE) })
     SettingsLink("Logbook", "Review, search and edit saved contacts", { onOpen(AppDestination.LOGBOOK) })
     Text("YOUR STATION", style = MaterialTheme.typography.labelSmall, color = RadioColors.muted)

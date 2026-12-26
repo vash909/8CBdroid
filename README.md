@@ -62,6 +62,12 @@ A completed audio slot alone cannot confirm that the radio transmitted.
 | Talk to other operators | [Chat](docs/INTERFACE.md#chat) connects to the public `#xzgroup` channel on Azzurra over TLS using your station identity. [Channel rules](docs/CHAT_MODERATION.md) apply. |
 | Connect a radio over USB | **Experimental, hardware unverified.** Select the exact [Hamlib model](docs/HAMLIB.md). [USB CAT/PTT](docs/USB_CAT.md) and [USB audio](docs/MICROPHONE_CAPTURE.md#usb-reception) are separate options. |
 
+## Support 8CBdroid
+
+If 8CBdroid helps you make contacts, you can support development with
+**Settings → Donate via PayPal**. Donations are optional. All features
+are available without a donation.
+
 ## Development and licensing
 
 See the [documentation index](docs/README.md) for audio tools, architecture,
